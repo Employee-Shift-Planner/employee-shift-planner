@@ -111,6 +111,7 @@ test("calendar creation prefills an employee and saves a draft without navigatin
   const router = renderRoute("/schedule?week=2026-09-14");
   fireEvent.click(await screen.findByRole("button", { name: "Create shift for Alex on WED 16" }));
   const dialog = await screen.findByRole("dialog", { name: /Create shift/ });
+  expect(within(dialog).queryByLabelText(/Shift role|Required skill/i)).not.toBeInTheDocument();
   expect(within(dialog).getByLabelText("Starts")).toHaveValue("2026-09-16T08:00");
   expect(await within(dialog).findByRole("checkbox", { name: /Alex/ })).toBeChecked();
   fireEvent.click(within(dialog).getByText("Review shift"));
@@ -119,6 +120,10 @@ test("calendar creation prefills an employee and saves a draft without navigatin
   expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining("/Schedule/batch"), expect.objectContaining({
     body: expect.stringContaining('"employeeId":"E1"'),
   }));
+  const [, options] = global.fetch.mock.calls.find(([url]) => String(url).includes("/Schedule/batch"));
+  const [shift] = JSON.parse(options.body);
+  expect(shift).not.toHaveProperty("role");
+  expect(shift).not.toHaveProperty("requiredSkill");
   expect(router.state.location.search).toBe("?week=2026-09-14");
 });
 

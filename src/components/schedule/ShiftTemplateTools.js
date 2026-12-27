@@ -38,10 +38,8 @@ export default function ShiftTemplateTools({ shift, weekStart, onApply }) {
     const end = dateAt(weekStart, selected.dayOffset, selected.endTime);
     if (end <= start) end.setDate(end.getDate() + 1);
     onApply({
-      role: selected.role,
       startTime: localValue(start),
       endTime: localValue(end),
-      requiredSkill: selected.requiredSkill ?? "",
       notes: selected.notes ?? "",
       breakMinutes: selected.breakMinutes,
     });
@@ -58,11 +56,9 @@ export default function ShiftTemplateTools({ shift, weekStart, onApply }) {
 
     createTemplate.mutate({
       name,
-      role: shift.role,
       dayOffset,
       startTime: time(shift.startTime),
       endTime: time(shift.endTime),
-      requiredSkill: shift.requiredSkill || null,
       notes: shift.notes || null,
       breakMinutes: Number(shift.breakMinutes),
     }, {
@@ -102,7 +98,7 @@ export default function ShiftTemplateTools({ shift, weekStart, onApply }) {
       </div>
       <form onSubmit={save} className="shift-template-save">
         <input required maxLength="100" value={name} onChange={(event) => { setName(event.target.value); setMessage(""); }} placeholder="Template name" aria-label="New template name" />
-        <Button type="submit" disabled={!name.trim() || !shift.role.trim() || createTemplate.isPending}>
+        <Button type="submit" disabled={!name.trim() || createTemplate.isPending}>
           {createTemplate.isPending ? "Saving…" : "Save current as template"}
         </Button>
       </form>

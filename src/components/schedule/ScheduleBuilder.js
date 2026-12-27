@@ -154,7 +154,7 @@ function EmployeeView({ onCreate, timeOff, employees, shifts, days, weekStart, s
           {daily.map(shift => <ShiftCell key={shift.id} shift={shift} selected={selected.includes(shift.id)} toggle={toggle} open={open} />)}
           {!leave.some(item => item.status === "Approved") && (
             <button className="calendar-add" disabled={busy} aria-label={`Create shift for ${employee.fullName} on ${day}`}
-              onClick={() => onCreate({ day: index, employeeId: employee.employeeId, role: employee.positionTitle })}>
+              onClick={() => onCreate({ day: index, employeeId: employee.employeeId })}>
               {!daily.length && !leave.length && <span>OFF </span>}＋
             </button>
           )}
@@ -195,7 +195,7 @@ function CoverageView({ onCreate, shifts, requirements, employees, weekStart, da
   const relevant = requirements.filter(x => x.isActive && x.dayOfWeek === dayName && (!positionFilter || x.positionTitle === positionFilter));
   const count = hour => { const slot = new Date(toOrganizationInstant(`${datePart}T${String(hour).padStart(2, "0")}:00:00`)); return shifts.filter(shift => new Date(shift.startTime) <= slot && new Date(shift.endTime) > slot && (!positionFilter || (shift.role?.trim() || employees[shift.employeeId]?.positionTitle) === positionFilter)).length; };
   const required = hour => relevant.filter(x => { const start=Number(String(x.startTime).slice(0,2)), end=Number(String(x.endTime).slice(0,2)); return start < end ? hour >= start && hour < end : hour >= start || hour < end; }).reduce((sum,x) => sum + x.requiredEmployees, 0);
-  const add = hour => onCreate({ day, hour, role: positionFilter });
+  const add = hour => onCreate({ day, hour });
   return <section className="coverage-view card">
     <div className="coverage-day-tabs">{days.map((label,index) => <button className={day === index ? "active" : ""} onClick={() => setDay(index)} key={label}>{label}</button>)}</div>
     <p>Choose a day, then click a time or staffing count to create a shift.</p>

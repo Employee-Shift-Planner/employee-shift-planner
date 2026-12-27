@@ -12,7 +12,6 @@ import ConflictBanner from "../components/schedule/ConflictBanner";
 import ShiftTemplateTools from "../components/schedule/ShiftTemplateTools";
 import { useCreateShifts, useShiftCandidates } from "../api/schedule";
 import { useHolidays } from "../api/holidays";
-import { usePositions } from "../api/employees";
 import StateMessage from "../components/ui/StateMessage";
 import { formatShiftRangeLong, startOfWeek, toDateParam, toOrganizationInstant } from "../lib/format";
 import { fromDateParam } from "../utils/week";
@@ -30,7 +29,7 @@ export default function CreateShiftPage() {
   const backToSchedule = () => navigate(schedulePath);
   return (
     <Shell active="Schedule" title="Create shift"
-      copy={`Planning for the week of ${toDateParam(selectedWeek)}. Assign qualified employees and resolve conflicts before publishing.`}>
+      copy={`Planning for the week of ${toDateParam(selectedWeek)}. Assign employees and resolve conflicts before publishing.`}>
       <ShiftCreator selectedWeek={selectedWeek} onClose={backToSchedule} />
     </Shell>
   );
@@ -47,7 +46,7 @@ export function ShiftCreator({ selectedWeek, slot, onClose }) {
       date.setDate(date.getDate() + Math.floor(hours / 24));
       return `${toDateParam(date)}T${String(hours % 24).padStart(2, "0")}:00`;
     };
-    return { isWorkingDayOff: false, role: slot?.role || "", startTime: local(hour), endTime: local(hour + 4), requiredSkill: "", notes: "", breakMinutes: 0 };
+    return { isWorkingDayOff: false, startTime: local(hour), endTime: local(hour + 4), notes: "", breakMinutes: 0 };
   }, [selectedWeek, slot]);
   const [draft, setDraft] = useState(initial);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -59,19 +58,18 @@ export function ShiftCreator({ selectedWeek, slot, onClose }) {
     if (slot && dirty && !(await confirm("Discard this unsaved shift?", "Discard changes", "Keep editing"))) return;
     onClose();
   };
-  const candidates = useShiftCandidates({ start: draft.startTime, end: draft.endTime, role: draft.role, isWorkingDayOff: draft.isWorkingDayOff, requiredSkill: draft.requiredSkill, breakMinutes: draft.breakMinutes });
+  const candidates = useShiftCandidates({ start: draft.startTime, end: draft.endTime, isWorkingDayOff: draft.isWorkingDayOff, breakMinutes: draft.breakMinutes });
   const create = useCreateShifts();
   const shiftDate = draft.startTime?.slice(0, 10);
   const holidays = useHolidays(shiftDate, shiftDate);
-  const positions = usePositions();
   const dayHoliday = holidays.data?.[0];
   const validWindow = Boolean(draft.startTime && draft.endTime && new Date(draft.endTime) > new Date(draft.startTime));
   const validBreak = Number(draft.breakMinutes) >= 0 && Number(draft.breakMinutes) <= 240;
   const selected = (candidates.data ?? []).filter(candidate => employeeIds.includes(candidate.employeeId) && candidate.status === "Available");
   const validSelection = selected.length > 0 && selected.length === employeeIds.length;
-  const canSubmit = Boolean(draft.role.trim() && validSelection && validWindow && validBreak && dayHoliday?.schedulingPolicy !== "Closed" && !candidates.isFetching && !candidates.isError && !create.isPending);
-  const disabledReason = !validWindow ? "Choose an end time after the start time." : !validBreak ? "Breaks must be between 0 and 240 minutes." : !draft.role.trim() ? "Choose a role for this shift." : dayHoliday?.schedulingPolicy === "Closed" ? "Scheduling is closed on this holiday." : candidates.isFetching ? "Checking employee eligibility…" : candidates.isError ? "Employee eligibility could not be checked." : !validSelection ? "Select available employees to continue." : "Review the shift, then save it as a draft.";
-  const update = (field, value) => { setDraft((current) => ({ ...current, [field]: value })); if (!slot && ["isWorkingDayOff", "role", "requiredSkill", "breakMinutes", "startTime", "endTime"].includes(field)) setEmployeeIds([]); };
+  const canSubmit = Boolean(validSelection && validWindow && validBreak && dayHoliday?.schedulingPolicy !== "Closed" && !candidates.isFetching && !candidates.isError && !create.isPending);
+  const disabledReason = !validWindow ? "Choose an end time after the start time." : !validBreak ? "Breaks must be between 0 and 240 minutes." : dayHoliday?.schedulingPolicy === "Closed" ? "Scheduling is closed on this holiday." : candidates.isFetching ? "Checking employee eligibility…" : candidates.isError ? "Employee eligibility could not be checked." : !validSelection ? "Select available employees to continue." : "Review the shift, then save it as a draft.";
+  const update = (field, value) => { setDraft((current) => ({ ...current, [field]: value })); if (!slot && ["isWorkingDayOff", "breakMinutes", "startTime", "endTime"].includes(field)) setEmployeeIds([]); };
   const applyTemplate = (template) => { setDraft((current) => ({ ...current, ...template })); setEmployeeIds([]); };
   const submit = () => {
     if (!canSubmit) return;
@@ -84,7 +82,7 @@ export function ShiftCreator({ selectedWeek, slot, onClose }) {
       <p className="create-flow">1. Shift details → 2. Eligible employees → 3. Review and save draft</p>
       {reviewOpen ? <Modal onClose={() => setReviewOpen(false)} busy={create.isPending} aria-labelledby="create-review-title">
         <h2 id="create-review-title">Review shift</h2>
-        <p><strong>{selected.length} employee{selected.length === 1 ? "" : "s"}</strong><br />{selected.map(employee => employee.fullName || employee.name).join(", ")}<br />{draft.role}</p>
+        <p><strong>{selected.length} employee{selected.length === 1 ? "" : "s"}</strong><br />{selected.map(employee => employee.fullName || employee.name).join(", ")}</p>
         <p>{draft.startTime.slice(0, 10)} · {formatShiftRangeLong(toOrganizationInstant(draft.startTime), toOrganizationInstant(draft.endTime))}<br />Ends {draft.endTime.slice(0, 10)} · {draft.breakMinutes} minute break</p>
         {draft.isWorkingDayOff && <p><strong>WHOFF · Working on a day off</strong> (all selected employees)</p>}
         {draft.notes ? <p>{draft.notes}</p> : null}
@@ -94,7 +92,7 @@ export function ShiftCreator({ selectedWeek, slot, onClose }) {
       </Modal> : null}
       {!slot && <ShiftTemplateTools shift={draft} weekStart={selectedWeek} onApply={applyTemplate} />}
       <div className="create">
-        <ShiftDetailsCard shift={draft} positions={positions.data ?? []} onChange={update} />
+        <ShiftDetailsCard shift={draft} onChange={update} />
         <div>
           {candidates.isPending ? <StateMessage title="Checking availability…" /> : candidates.isError ? <StateMessage tone="error" title="Could not check candidates" detail={candidates.error?.message} /> : <AssignEmployees candidates={candidates.data ?? []} selectedIds={employeeIds} disabled={create.isPending || candidates.isFetching} onSelect={id => setEmployeeIds(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id])} />}
           {conflict ? <ConflictBanner title="Some employees cannot take this shift" detail={conflict.detail ?? conflict.status} /> : null}
