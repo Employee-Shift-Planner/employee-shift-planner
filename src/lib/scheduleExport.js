@@ -1,8 +1,9 @@
-import { formatWeekRange, organizationTimeZone, toDateParam, toOrganizationDateTimeInput } from "./format";
+import { timeFormat, formatWeekRange, organizationTimeZone, toDateParam, toOrganizationDateTimeInput } from "./format";
 
-const SCHEDULE_KEY = [
+const scheduleKey = () => [
+  timeFormat() === "24" ? "Key: 24-hour clock. OFF = no shift scheduled." :
   "Key: a = AM; p = PM; 12a = midnight; 12p = noon; OFF = no shift scheduled.",
-  "(+1d) = shift ends the next day. Example: 4p-12a (+1d) = 4:00 PM to midnight the next day.",
+  "WHOFF = working on a day off. (+1d) = shift ends the next day.",
   "Shifts appear under their start day. All times use the timezone shown above.",
 ];
 
@@ -23,6 +24,7 @@ export function scheduleGrid(weekStart, shifts, employees) {
     people.get(key).shifts.push(shift);
   });
   const time = value => {
+    if (timeFormat() === "24") return value.slice(11, 16);
     const [hours, minutes] = value.split("T")[1].split(":").map(Number);
     return `${hours % 12 || 12}${minutes ? `:${String(minutes).padStart(2, "0")}` : ""}${hours < 12 ? "a" : "p"}`;
   };
@@ -33,7 +35,7 @@ export function scheduleGrid(weekStart, shifts, employees) {
       return daily.length ? daily.map(shift => {
         const start = toOrganizationDateTimeInput(shift.startTime);
         const end = toOrganizationDateTimeInput(shift.endTime);
-        return `${time(start)}-${time(end)}${end.split("T")[0] !== day ? " (+1d)" : ""}`;
+        return `${shift.isWorkingDayOff ? "WHOFF " : ""}${time(start)}-${time(end)}${end.split("T")[0] !== day ? " (+1d)" : ""}`;
       }).join("\n") : "OFF";
     })]),
   };
@@ -69,7 +71,7 @@ export async function downloadSchedule(format, weekStart, shifts, employees) {
       pdf.setPage(page);
       const height = pdf.internal.pageSize.getHeight();
       pdf.setFontSize(8);
-      SCHEDULE_KEY.forEach((line, index) => pdf.text(line, 14, height - 24 + index * 4));
+      scheduleKey().forEach((line, index) => pdf.text(line, 14, height - 24 + index * 4));
       pdf.text(`Page ${page} of ${pages}`, 14, height - 8);
     }
     pdf.save(`${filename}.pdf`);
@@ -88,7 +90,7 @@ export async function downloadSchedule(format, weekStart, shifts, employees) {
   sheet.getRow(1).font = { bold: true, size: 14 };
   sheet.getRow(3).font = { bold: true };
   sheet.getRow(3).height = 32;
-  sheet.columns.forEach((column, index) => { column.width = index === 0 ? 28 : 19; });
+  sheet.columns.forEach((column, index) => { column.width = index === 0 ? 28 : 26; });
   for (let rowIndex = 3; rowIndex <= rows.length + 3; rowIndex += 1) {
     const row = sheet.getRow(rowIndex);
     if (rowIndex > 3) row.height = Math.max(25, ...rows[rowIndex - 4].map(value => String(value).split("\n").length * 16));
@@ -102,7 +104,7 @@ export async function downloadSchedule(format, weekStart, shifts, employees) {
     });
   }
   sheet.addRow([]);
-  SCHEDULE_KEY.forEach(line => {
+  scheduleKey().forEach(line => {
     const row = sheet.addRow([line]);
     sheet.mergeCells(row.number, 1, row.number, 8);
     row.height = 30;

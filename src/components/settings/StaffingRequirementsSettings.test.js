@@ -44,5 +44,8 @@ test("groups by weekday and sorts each group by start time", async () => {
   })));
   const headings = await screen.findAllByRole("heading", { level: 4 });
   expect(headings.map(h => h.textContent)).toEqual(["Monday", "Sunday"]);
-  expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("08:00");
+  expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("8:00 AM");
+  fireEvent.change(screen.getByLabelText("Time format"), { target: { value: "24" } });
+  expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("08:00–17:00");
+  localStorage.removeItem("planner-time-format");
 });

@@ -89,3 +89,13 @@ test("shows leave on each calendar day with pending and approved labels", () => 
   fireEvent.click(screen.getByRole("tab", { name:"Position view" }));
   expect(screen.getByRole("heading", { name:"Time off this week" })).toBeInTheDocument();
 });
+
+test("working a day off keeps the shift hours visible in both clock formats", () => {
+  const planner = () => <ScheduleBuilder shifts={[{ ...shifts[0], isWorkingDayOff:true }]} employees={employees} requirements={[]} weekStart={weekStart} days={days} onOpenShift={() => {}} />;
+  const { container, rerender } = render(planner());
+  expect(container.querySelector(".planner-shift")).toHaveTextContent("WHOFF 8:00 AM–4:00 PM");
+  localStorage.setItem("planner-time-format", "24");
+  rerender(planner());
+  localStorage.removeItem("planner-time-format");
+  expect(container.querySelector(".planner-shift")).toHaveTextContent("WHOFF 08:00–16:00");
+});

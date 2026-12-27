@@ -29,3 +29,13 @@ test("keeps multiple shifts in time order in one cell and excludes shifts outsid
   expect(grid.rows[0][1]).toBe("8a-12p\n5:30p-9p");
   expect(scheduleGrid(week, [], []).rows).toEqual([]);
 });
+
+test("shows WHOFF and military time for an overnight assignment", () => {
+  localStorage.setItem("planner-time-format", "24");
+  const grid = scheduleGrid(week, [{
+    employeeId: "E1", isWorkingDayOff: true,
+    startTime: "2026-10-12T16:00:00-05:00", endTime: "2026-10-13T00:00:00-05:00",
+  }], employees);
+  localStorage.removeItem("planner-time-format");
+  expect(grid.rows[0][1]).toBe("WHOFF 16:00-00:00 (+1d)");
+});

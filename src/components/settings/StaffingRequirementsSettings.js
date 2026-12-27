@@ -1,4 +1,6 @@
+import useTimeFormatPicker from "../ui/useTimeFormatPicker";
 import "./SettingsListPanel.css";
+import { formatClock } from "../../lib/format";
 import { useConfirm } from "../ui/ConfirmProvider";
 import { useState } from "react";
 import { usePositions } from "../../api/employees";
@@ -17,6 +19,7 @@ const EMPTY = { days: ["Monday"], startTime: "08:00", endTime: "17:00", position
 const displayTime = (value) => String(value).slice(0, 5);
 
 export default function StaffingRequirementsSettings() {
+  const timePicker = useTimeFormatPicker();
   const confirm = useConfirm();
   const requirements = useStaffingRequirements();
   const positions = usePositions();
@@ -97,6 +100,7 @@ export default function StaffingRequirementsSettings() {
 
         <section className="card staffing-list settings-list-panel" tabIndex={0} aria-label="Current requirements">
           <h3>Current requirements</h3>
+        {timePicker}
           {requirements.isPending ? <p>Loading requirements…</p> : null}
           {requirements.isSuccess && requirements.data.length === 0 ? <p>No staffing requirements have been configured.</p> : null}
           {DAYS.map((day) => {
@@ -109,7 +113,7 @@ export default function StaffingRequirementsSettings() {
                 <ul>{items.map((item) => (
                   <li key={item.id} className={item.isActive ? "" : "paused"}>
                     <div>
-                      <b>{displayTime(item.startTime)}–{displayTime(item.endTime)}</b>
+                      <b>{formatClock(item.startTime)}–{formatClock(item.endTime)}</b>
                       <p>{item.positionTitle} · {item.requiredEmployees} required</p>
                     </div>
                     <div className="staffing-list-actions">

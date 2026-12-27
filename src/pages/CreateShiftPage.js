@@ -31,13 +31,13 @@ export default function CreateShiftPage() {
     const start = new Date(selectedWeek); start.setHours(8, 0, 0, 0);
     const end = new Date(start); end.setHours(12);
     const local = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-    return { role: "", startTime: local(start), endTime: local(end), requiredSkill: "", notes: "", breakMinutes: 0 };
+    return { isWorkingDayOff: false, role: "", startTime: local(start), endTime: local(end), requiredSkill: "", notes: "", breakMinutes: 0 };
   }, [selectedWeek]);
   const [draft, setDraft] = useState(initial);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [employeeIds, setEmployeeIds] = useState([]);
   const markSaved = useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(initial) || employeeIds.length > 0);
-  const candidates = useShiftCandidates({ start: draft.startTime, end: draft.endTime, role: draft.role, requiredSkill: draft.requiredSkill, breakMinutes: draft.breakMinutes });
+  const candidates = useShiftCandidates({ start: draft.startTime, end: draft.endTime, role: draft.role, isWorkingDayOff: draft.isWorkingDayOff, requiredSkill: draft.requiredSkill, breakMinutes: draft.breakMinutes });
   const create = useCreateShifts();
   const shiftDate = draft.startTime?.slice(0, 10);
   const holidays = useHolidays(shiftDate, shiftDate);
@@ -49,7 +49,7 @@ export default function CreateShiftPage() {
   const validSelection = selected.length > 0 && selected.length === employeeIds.length;
   const canSubmit = Boolean(draft.role.trim() && validSelection && validWindow && validBreak && dayHoliday?.schedulingPolicy !== "Closed" && !candidates.isFetching && !candidates.isError && !create.isPending);
   const disabledReason = !validWindow ? "Choose an end time after the start time." : !validBreak ? "Breaks must be between 0 and 240 minutes." : !draft.role.trim() ? "Choose a role for this shift." : dayHoliday?.schedulingPolicy === "Closed" ? "Scheduling is closed on this holiday." : candidates.isFetching ? "Checking employee eligibility…" : candidates.isError ? "Employee eligibility could not be checked." : !validSelection ? "Select available employees to continue." : "Review the shift, then save it as a draft.";
-  const update = (field, value) => { setDraft((current) => ({ ...current, [field]: value })); if (["role", "requiredSkill", "breakMinutes", "startTime", "endTime"].includes(field)) setEmployeeIds([]); };
+  const update = (field, value) => { setDraft((current) => ({ ...current, [field]: value })); if (["isWorkingDayOff", "role", "requiredSkill", "breakMinutes", "startTime", "endTime"].includes(field)) setEmployeeIds([]); };
   const applyTemplate = (template) => { setDraft((current) => ({ ...current, ...template })); setEmployeeIds([]); };
   const submit = () => {
     if (!canSubmit) return;
@@ -68,6 +68,7 @@ export default function CreateShiftPage() {
         <h2 id="create-review-title">Review shift</h2>
         <p><strong>{selected.length} employee{selected.length === 1 ? "" : "s"}</strong><br />{selected.map(employee => employee.fullName || employee.name).join(", ")}<br />{draft.role}</p>
         <p>{draft.startTime.slice(0, 10)} · {formatShiftRangeLong(toOrganizationInstant(draft.startTime), toOrganizationInstant(draft.endTime))}<br />Ends {draft.endTime.slice(0, 10)} · {draft.breakMinutes} minute break</p>
+        {draft.isWorkingDayOff && <p><strong>WHOFF · Working on a day off</strong> (all selected employees)</p>}
         {draft.notes ? <p>{draft.notes}</p> : null}
         <p>A separate draft shift will be created for each selected employee. Employees will see it when you publish the week.</p>
         {create.isError ? <StateMessage tone="error" title="Could not save draft" detail={create.error?.message} /> : null}

@@ -19,6 +19,7 @@ const BREAK_OPTIONS = [0, 15, 30, 45, 60, 90, 120];
 
 const initialDraft = (shift) => ({
   id: shift.id,
+  isWorkingDayOff: !!shift.isWorkingDayOff,
   employeeId: shift.employeeId,
   role: shift.role ?? "",
   startTime: toLocalInput(shift.startTime),
@@ -57,6 +58,9 @@ export default function ShiftManagerDialog({ shift, onClose }) {
     end: draft.endTime,
     role: draft.role,
     excludeShiftId: shift.id,
+    requiredSkill: draft.requiredSkill,
+    breakMinutes: draft.breakMinutes,
+    isWorkingDayOff: draft.isWorkingDayOff,
   });
   const busy = updateShift.isPending || cancelShift.isPending || copyShift.isPending;
 
@@ -136,6 +140,7 @@ export default function ShiftManagerDialog({ shift, onClose }) {
             <label>Ends<input required type="datetime-local" value={draft.endTime} onChange={update("endTime")} /></label>
             <label>Required skill<input maxLength="200" value={draft.requiredSkill} onChange={update("requiredSkill")} /></label>
             <label>Break<select value={draft.breakMinutes} onChange={update("breakMinutes")}>{breakOptions.map(minutes => <option key={minutes} value={minutes}>{minutes ? `${minutes} minutes` : "No break"}</option>)}</select></label>
+            <label className="working-day-off"><input type="checkbox" checked={draft.isWorkingDayOff} onChange={e => setDraft({ ...draft, isWorkingDayOff: e.target.checked })} />WHOFF · Working on a day off</label>
             <label className="shift-dialog-notes">Notes<textarea rows="3" value={draft.notes} onChange={update("notes")} /></label>
           </div>
 

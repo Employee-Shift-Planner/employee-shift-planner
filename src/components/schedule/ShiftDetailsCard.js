@@ -15,6 +15,7 @@ export default function ShiftDetailsCard({ shift, positions = [], onChange }) {
       <label>Ends<input type="datetime-local" value={shift.endTime} onChange={(e) => onChange("endTime", e.target.value)} required /></label>
       <label>Required skill<input value={shift.requiredSkill} onChange={(e) => onChange("requiredSkill", e.target.value)} /></label>
       <label>Break<select value={shift.breakMinutes} onChange={(e) => onChange("breakMinutes", e.target.value)}>{breaks.map(minutes => <option key={minutes} value={minutes}>{minutes ? `${minutes} minutes` : "No break"}</option>)}</select></label>
+      <label className="working-day-off"><input type="checkbox" checked={!!shift.isWorkingDayOff} onChange={e => onChange("isWorkingDayOff", e.target.checked)} />WHOFF · Working on a day off</label>
       <label>Notes<textarea value={shift.notes} onChange={(e) => onChange("notes", e.target.value)} /></label>
     </section>
   );

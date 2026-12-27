@@ -117,3 +117,6 @@
   .shift-dialog-heading { gap: 12px; }
   .shift-dialog-actions { position: sticky; bottom: 0; padding: 12px 0; background: var(--surface); }
 }
+
+.shift-dialog label.working-day-off { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; }
+.shift-dialog .working-day-off input { width: 17px; height: 17px; margin: 0; accent-color: var(--blue); }
