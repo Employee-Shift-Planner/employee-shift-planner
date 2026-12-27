@@ -1,3 +1,4 @@
+import WeeklyHoursPreview from "../components/schedule/WeeklyHoursPreview";
 import { useConfirm } from "../components/ui/ConfirmProvider";
 import { useWorkWeekStartDay } from "../api/organization";
 import useUnsavedChanges from "../lib/useUnsavedChanges";
@@ -66,10 +67,12 @@ export function ShiftCreator({ selectedWeek, slot, onClose }) {
   const validWindow = Boolean(draft.startTime && draft.endTime && new Date(draft.endTime) > new Date(draft.startTime));
   const validBreak = Number(draft.breakMinutes) >= 0 && Number(draft.breakMinutes) <= 240;
   const selected = (candidates.data ?? []).filter(candidate => employeeIds.includes(candidate.employeeId) && candidate.status === "Available");
+  const preview = <WeeklyHoursPreview weekStart={selectedWeek} draft={draft} valid={validWindow && validBreak}
+    employees={employeeIds.map(employeeId => candidates.data?.find(employee => employee.employeeId === employeeId) ?? { employeeId })} />;
   const validSelection = selected.length > 0 && selected.length === employeeIds.length;
   const canSubmit = Boolean(validSelection && validWindow && validBreak && dayHoliday?.schedulingPolicy !== "Closed" && !candidates.isFetching && !candidates.isError && !create.isPending);
   const disabledReason = !validWindow ? "Choose an end time after the start time." : !validBreak ? "Breaks must be between 0 and 240 minutes." : dayHoliday?.schedulingPolicy === "Closed" ? "Scheduling is closed on this holiday." : candidates.isFetching ? "Checking employee eligibility…" : candidates.isError ? "Employee eligibility could not be checked." : !validSelection ? "Select available employees to continue." : "Review the shift, then save it as a draft.";
-  const update = (field, value) => { setDraft((current) => ({ ...current, [field]: value })); if (!slot && ["isWorkingDayOff", "breakMinutes", "startTime", "endTime"].includes(field)) setEmployeeIds([]); };
+  const update = (field, value) => { setDraft((current) => ({ ...current, [field]: value })); };
   const applyTemplate = (template) => { setDraft((current) => ({ ...current, ...template })); setEmployeeIds([]); };
   const submit = () => {
     if (!canSubmit) return;
@@ -86,6 +89,7 @@ export function ShiftCreator({ selectedWeek, slot, onClose }) {
         <p>{draft.startTime.slice(0, 10)} · {formatShiftRangeLong(toOrganizationInstant(draft.startTime), toOrganizationInstant(draft.endTime))}<br />Ends {draft.endTime.slice(0, 10)} · {draft.breakMinutes} minute break</p>
         {draft.isWorkingDayOff && <p><strong>WHOFF · Working on a day off</strong> (all selected employees)</p>}
         {draft.notes ? <p>{draft.notes}</p> : null}
+        {preview}
         <p>A separate draft shift will be created for each selected employee. Employees will see it when you publish the week.</p>
         {create.isError ? <StateMessage tone="error" title="Could not save draft" detail={create.error?.message} /> : null}
         <div className="modal-actions"><Button tone="gray" disabled={create.isPending} onClick={() => setReviewOpen(false)}>Back to editing</Button><Button disabled={!canSubmit} onClick={submit}>{create.isPending ? "Saving…" : "Save draft"}</Button></div>
@@ -95,6 +99,7 @@ export function ShiftCreator({ selectedWeek, slot, onClose }) {
         <ShiftDetailsCard shift={draft} onChange={update} />
         <div>
           {candidates.isPending ? <StateMessage title="Checking availability…" /> : candidates.isError ? <StateMessage tone="error" title="Could not check candidates" detail={candidates.error?.message} /> : <AssignEmployees candidates={candidates.data ?? []} selectedIds={employeeIds} disabled={create.isPending || candidates.isFetching} onSelect={id => setEmployeeIds(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id])} />}
+          {preview}
           {conflict ? <ConflictBanner title="Some employees cannot take this shift" detail={conflict.detail ?? conflict.status} /> : null}
           {dayHoliday ? <StateMessage tone={dayHoliday.schedulingPolicy === "Closed" ? "error" : undefined} title={`${dayHoliday.name} · ${dayHoliday.schedulingPolicy}`} detail={dayHoliday.schedulingPolicy === "Closed" ? "Scheduling is closed on this date." : "This shift falls on a configured holiday; review staffing and pay rules before assigning it."} /> : null}
           {!validWindow ? <StateMessage tone="error" title="Check the shift times" detail="The end time must be after the start time." /> : null}

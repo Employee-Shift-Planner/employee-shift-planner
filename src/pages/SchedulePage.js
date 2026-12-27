@@ -185,7 +185,7 @@ export default function SchedulePage() {
       )}
       {slot && <ShiftCreator selectedWeek={weekStart} slot={slot} onClose={() => setSlot(null)} />}
       {selectedShift ? (
-        <ShiftManagerDialog shift={selectedShift} onClose={() => setSelectedShift(null)} />
+        <ShiftManagerDialog weekStart={weekStart} shift={selectedShift} onClose={() => setSelectedShift(null)} />
       ) : null}
     </Shell>
   );

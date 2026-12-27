@@ -1,3 +1,4 @@
+import WeeklyHoursPreview from "./WeeklyHoursPreview";
 import useUnsavedChanges from "../../lib/useUnsavedChanges";
 import { useConfirm } from "../ui/ConfirmProvider";
 import { useMemo, useState } from "react";
@@ -37,7 +38,7 @@ const moveOneWeek = (value) => {
   return toLocalInput(date);
 };
 
-export default function ShiftManagerDialog({ shift, onClose }) {
+export default function ShiftManagerDialog({ shift, weekStart, onClose }) {
   const confirm = useConfirm();
   const [draft, setDraft] = useState(() => initialDraft(shift));
   const dirty = JSON.stringify(draft) !== JSON.stringify(initialDraft(shift));
@@ -122,7 +123,7 @@ export default function ShiftManagerDialog({ shift, onClose }) {
 
         <form onSubmit={save}>
           <div className="shift-dialog-grid">
-            <label>Role<select required value={draft.role} onChange={update("role")}><option value="">Select position</option>{roleOptions.map(role => <option key={role}>{role}</option>)}</select></label>
+            <label>Role<select value={draft.role} onChange={update("role")}><option value="">Select position</option>{roleOptions.map(role => <option key={role}>{role}</option>)}</select></label>
             <label>
               Assigned employee
               <select autoFocus={Boolean(shift.focusAssignment)} value={draft.employeeId} onChange={update("employeeId")} disabled={candidates.isPending}>
@@ -145,6 +146,8 @@ export default function ShiftManagerDialog({ shift, onClose }) {
             <label className="shift-dialog-notes">Notes<textarea rows="3" value={draft.notes} onChange={update("notes")} /></label>
           </div>
 
+          <WeeklyHoursPreview weekStart={weekStart} draft={draft} original={shift} valid={validWindow}
+            employees={[candidate ?? { employeeId: draft.employeeId, fullName: shift.employeeName }]} />
           {!validWindow ? <StateMessage tone="error" title="Check the shift times" detail="The end time must be after the start time." /> : null}
           {candidate?.status === "Available" && candidate.detail && (
             <p className="overtime-preview" role="status">Overtime warning · {candidate.detail}</p>

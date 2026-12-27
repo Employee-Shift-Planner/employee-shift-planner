@@ -1,0 +1,3 @@
+.hours-preview { margin: 12px 0; padding: 14px; background: #eff6ff; color: #173963; border-radius: 10px; font-size: 14px; }
+.hours-preview div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin: 9px 0; font-variant-numeric: tabular-nums; }
+.hours-preview small { color: #475569; }

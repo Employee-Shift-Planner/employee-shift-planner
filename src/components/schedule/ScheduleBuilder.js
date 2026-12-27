@@ -1,3 +1,4 @@
+import { duration, weekBounds, weeklyMinutes } from "../../lib/weeklyHours";
 import tabKeyboard from "../../lib/tabKeyboard";
 import { useEffect, useMemo, useState } from "react";
 import Button from "../ui/Button";
@@ -29,6 +30,7 @@ export default function ScheduleBuilder({ shifts, employees, requirements, weekS
   const busy = update.isPending || create.isPending || cancel.isPending;
 
   const employeeById = useMemo(() => Object.fromEntries(employees.map(x => [x.employeeId, x])), [employees]);
+  const totals = useMemo(() => weeklyMinutes(shifts, weekBounds(weekStart)), [shifts, weekStart]);
   const departments = useMemo(() => [...new Set(shifts.map(x => x.role).filter(Boolean))].sort(), [shifts]);
   const positions = useMemo(() => [...new Set([...employees.map(x => x.positionTitle), ...shifts.map(x => x.role), ...requirements.map(x => x.positionTitle)].filter(Boolean))].sort(), [employees, shifts, requirements]);
   const filteredEmployees = useMemo(() => employees.filter(employee =>
@@ -114,18 +116,18 @@ export default function ScheduleBuilder({ shifts, employees, requirements, weekS
     {(update.isError || create.isError || cancel.isError) ? <StateMessage tone="error" title="Schedule change was not saved" detail={(update.error ?? create.error ?? cancel.error)?.message} /> : null}
 
     <div id="schedule-view-panel" role="tabpanel" aria-labelledby={`view-tab-${view}`} tabIndex={0}>
-    {view === "Employee" ? <EmployeeView onCreate={onCreate} timeOff={visibleTimeOff} employees={filteredEmployees} shifts={filteredShifts} days={days} weekStart={weekStart} selected={selected} toggle={toggle} open={onOpenShift} reassign={reassign} busy={busy} /> : null}
+    {view === "Employee" ? <EmployeeView totals={totals} onCreate={onCreate} timeOff={visibleTimeOff} employees={filteredEmployees} shifts={filteredShifts} days={days} weekStart={weekStart} selected={selected} toggle={toggle} open={onOpenShift} reassign={reassign} busy={busy} /> : null}
     {view !== "Employee" && visibleTimeOff.length ? <section className="card"><h2>Time off this week</h2>{visibleTimeOff.map(item => <p key={item.id}>{item.employeeName} · {item.type} · {item.status} · {item.startDate} – {item.endDate}</p>)}</section> : null}
-    {view === "Position" ? <PositionView shifts={filteredShifts} selected={selected} toggle={toggle} open={onOpenShift} /> : null}
+    {view === "Position" ? <PositionView totals={totals} shifts={filteredShifts} selected={selected} toggle={toggle} open={onOpenShift} /> : null}
     {view === "Coverage" ? <CoverageView onCreate={onCreate} shifts={filteredShifts} requirements={requirements} employees={employeeById} weekStart={weekStart} days={days} positionFilter={positionFilter} /> : null}
     </div>
   </section>;
 }
 
-function ShiftCell({ shift, selected, toggle, open }) {
+function ShiftCell({ employeeSummary, shift, selected, toggle, open }) {
   return <div className={`planner-shift${selected ? " selected" : ""}`} draggable onDragStart={event => event.dataTransfer.setData("text/shift-id", String(shift.id))}>
     <input type="checkbox" checked={selected} onChange={() => toggle(shift.id)} aria-label={`Select ${shift.employeeName} ${formatShiftRange(shift.startTime, shift.endTime)}`} />
-    <button onClick={() => open(shift)}><b>{shift.isWorkingDayOff && <span className="whoff">WHOFF </span>}{formatShiftRange(shift.startTime, shift.endTime)}</b><span>{shift.role || "Shift"}</span></button>
+    <button onClick={() => open(shift)}>{employeeSummary && <span>{employeeSummary}</span>}<b>{shift.isWorkingDayOff && <span className="whoff">WHOFF </span>}{formatShiftRange(shift.startTime, shift.endTime)}</b><span>{shift.role || "Shift"}</span></button>
     <button className="shift-reassign" onClick={() => open({ ...shift, focusAssignment: true })} aria-label={`Reassign shift for ${shift.employeeName}`}>Reassign</button>
   </div>;
 }
@@ -142,8 +144,8 @@ const leaveOnDay = (requests, weekStart, index) => {
   return requests.filter(item => item.startDate <= day && day <= item.endDate);
 };
 
-function EmployeeView({ onCreate, timeOff, employees, shifts, days, weekStart, selected, toggle, open, reassign, busy }) {
-  return <><div className="planner-grid card"><div className="planner-grid-row planner-grid-head"><b>Employee</b>{days.map((day, index) => <button className="calendar-add" key={day} aria-label={`Create shift on ${day}`} onClick={() => onCreate({ day: index })}>{day} ＋</button>)}</div>
+function EmployeeView({ totals, onCreate, timeOff, employees, shifts, days, weekStart, selected, toggle, open, reassign, busy }) {
+  return <><div className="planner-grid card"><div className="planner-grid-row planner-grid-head"><b>Employee</b>{days.map((day, index) => <button className="calendar-add" key={day} aria-label={`Create shift on ${day}`} onClick={() => onCreate({ day: index })}>{day} ＋</button>)}<b className="hours-column">Weekly hours</b></div>
     {employees.map(employee => <div className="planner-grid-row" key={employee.employeeId} onDragOver={e => e.preventDefault()} onDrop={e => { const shift=shifts.find(x => x.id === Number(e.dataTransfer.getData("text/shift-id"))); if (shift && !busy) reassign(shift, employee.employeeId); }}>
       <strong>{employee.fullName}<small>{employee.positionTitle || "Unassigned"}</small></strong>
       {days.map((day, index) => {
@@ -160,10 +162,11 @@ function EmployeeView({ onCreate, timeOff, employees, shifts, days, weekStart, s
           )}
         </div>;
       })}
-    </div>)}</div><MobileEmployeeView onCreate={onCreate} timeOff={timeOff} employees={employees} shifts={shifts} days={days} weekStart={weekStart} open={open} /></>;
+      <span className="hours-column weekly-paid">{duration(totals.get(employee.employeeId))}</span>
+    </div>)}</div><MobileEmployeeView totals={totals} onCreate={onCreate} timeOff={timeOff} employees={employees} shifts={shifts} days={days} weekStart={weekStart} open={open} /></>;
 }
 
-function MobileEmployeeView({ onCreate, timeOff, employees, shifts, days, weekStart, open }) {
+function MobileEmployeeView({ totals, onCreate, timeOff, employees, shifts, days, weekStart, open }) {
   const [day, setDay] = useState(() => Math.max(0, Math.min(6, Math.floor((new Date() - weekStart) / 86400000))));
   useEffect(() => { setDay(Math.max(0, Math.min(6, Math.floor((new Date() - weekStart) / 86400000)))); }, [weekStart]);
   const employeeById = Object.fromEntries(employees.map(employee => [employee.employeeId, employee]));
@@ -175,15 +178,15 @@ function MobileEmployeeView({ onCreate, timeOff, employees, shifts, days, weekSt
     <div className="mobile-day-heading"><button disabled={day === 0} onClick={() => moveDay(-1)} aria-label="Previous day">←</button><div><b>{days[day]}</b><span>{dayShifts.length} {dayShifts.length === 1 ? "shift" : "shifts"}</span></div><button disabled={day === 6} onClick={() => moveDay(1)} aria-label="Next day">→</button></div>
     <Button tone="gray" onClick={() => onCreate({ day })}>+ Create shift for {days[day]}</Button>
     {leaveOnDay(timeOff, weekStart, day).map(item => <div key={item.id}><b>{item.employeeName}</b><TimeOffCell request={item} /></div>)}
-    <div className="mobile-shift-list">{dayShifts.length ? dayShifts.map(shift => { const employee = employeeById[shift.employeeId]; const initials = (employee?.fullName || shift.employeeName || "Open shift").split(" ").map(part => part[0]).slice(0, 2).join(""); return <button className="mobile-shift-card" key={shift.id} onClick={() => open(shift)}><span className="mobile-shift-avatar">{initials}</span><span className="mobile-shift-copy"><b>{employee?.fullName || shift.employeeName || "Open shift"}</b><small>{shift.role || employee?.positionTitle || "Shift"}</small><strong>{shift.isWorkingDayOff && "WHOFF · "}{formatShiftRange(shift.startTime, shift.endTime)}</strong><span className="mobile-shift-action">Edit or reassign</span></span><span className={`mobile-shift-status ${shift.isPublished ? "published" : "draft"}`}>{shift.isPublished ? "Published" : "Draft"}</span><span className="mobile-shift-chevron" aria-hidden="true">›</span></button>; }) : <div className="mobile-schedule-empty"><b>No shifts scheduled</b><span>This day is clear. Choose another day to continue.</span></div>}</div>
+    <div className="mobile-shift-list">{dayShifts.length ? dayShifts.map(shift => { const employee = employeeById[shift.employeeId]; const initials = (employee?.fullName || shift.employeeName || "Open shift").split(" ").map(part => part[0]).slice(0, 2).join(""); return <button className="mobile-shift-card" key={shift.id} onClick={() => open(shift)}><span className="mobile-shift-avatar">{initials}</span><span className="mobile-shift-copy"><b>{employee?.fullName || shift.employeeName || "Open shift"}</b><small>{shift.role || employee?.positionTitle || "Shift"}</small><strong>{shift.isWorkingDayOff && "WHOFF · "}{formatShiftRange(shift.startTime, shift.endTime)}</strong><span className="weekly-paid">{duration(totals.get(shift.employeeId))} this week</span><span className="mobile-shift-action">Edit or reassign</span></span><span className={`mobile-shift-status ${shift.isPublished ? "published" : "draft"}`}>{shift.isPublished ? "Published" : "Draft"}</span><span className="mobile-shift-chevron" aria-hidden="true">›</span></button>; }) : <div className="mobile-schedule-empty"><b>No shifts scheduled</b><span>This day is clear. Choose another day to continue.</span></div>}</div>
     </div>
   </section>;
 }
 
-function PositionView({ shifts, selected, toggle, open }) {
+function PositionView({ totals, shifts, selected, toggle, open }) {
   const groups = Object.entries(shifts.reduce((all, shift) => { const key=shift.role || "Unassigned"; (all[key] ||= []).push(shift); return all; }, {})).sort();
   if (!groups.length) return <StateMessage title="No shifts match these filters" detail="Clear the filters or create a shift to start planning." />;
-  return <div className="position-view">{groups.map(([position, items]) => <section className="card" key={position}><h2>{position}</h2>{items.sort((a,b) => new Date(a.startTime)-new Date(b.startTime)).map(shift => <ShiftCell key={shift.id} shift={shift} selected={selected.includes(shift.id)} toggle={toggle} open={open} />)}</section>)}</div>;
+  return <div className="position-view">{groups.map(([position, items]) => <section className="card" key={position}><h2>{position}</h2>{items.sort((a,b) => new Date(a.startTime)-new Date(b.startTime)).map(shift => <ShiftCell employeeSummary={`${shift.employeeName || shift.employeeId} · ${duration(totals.get(shift.employeeId))} this week`} key={shift.id} shift={shift} selected={selected.includes(shift.id)} toggle={toggle} open={open} />)}</section>)}</div>;
 }
 
 function CoverageView({ onCreate, shifts, requirements, employees, weekStart, days, positionFilter }) {

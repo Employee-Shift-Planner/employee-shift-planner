@@ -138,3 +138,26 @@ test("a late coverage slot opens a four-hour shift across midnight", async () =>
   fireEvent.click(within(dialog).getByText("Cancel"));
   expect(dialog).not.toBeInTheDocument();
 });
+
+test("weekly totals preview edits and refresh after saving a shift without a role", async () => {
+  let shift = { id: 25, employeeId: "E1", employeeName: "Alex", startTime: "2026-09-16T08:00:00-05:00", endTime: "2026-09-16T16:00:00-05:00", breakMinutes: 30, status: true };
+  global.fetch.mockImplementation((url, options) => {
+    if (String(url).endsWith("/Employee")) return reply([{ employeeId: "E1", fullName: "Alex" }]);
+    if (String(url).includes("/Schedule/week?")) return reply([shift]);
+    if (String(url).includes("/Schedule/candidates")) return reply([{ employeeId: "E1", fullName: "Alex", status: "Available" }]);
+    if (String(url).endsWith("/Schedule/25") && options.method === "PUT") shift = { ...shift, ...JSON.parse(options.body) };
+    if (String(url).includes("Organization")) return reply({ workWeekStartDay: 1, timeZone: "America/Jamaica" });
+    return reply([]);
+  });
+  renderRoute("/schedule?week=2026-09-14");
+  const hours = await screen.findByText("7h 30m", { selector: ".hours-column" });
+  expect(hours.previousElementSibling).toHaveClass("planner-day-cell");
+  expect(hours.parentElement.lastElementChild).toBe(hours);
+  expect(document.querySelector(".planner-grid-head").lastElementChild).toHaveTextContent("Weekly hours");
+  fireEvent.click(document.querySelector(".planner-shift button"));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Ends"), { target: { value: "2026-09-16T17:00" } });
+  expect(dialog).toHaveTextContent("7h 30m → 8h 30m");
+  fireEvent.click(within(dialog).getByText("Save changes"));
+  await screen.findByText("8h 30m", { selector: ".hours-column" });
+});
