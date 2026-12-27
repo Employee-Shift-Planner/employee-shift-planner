@@ -11,7 +11,7 @@ export default function AssignEmployees({ candidates, selectedIds, onSelect, dis
       <div className="assign-list" role="region" aria-label="Employee candidates" tabIndex={0}>
       {candidates.map((candidate) => (
         <label key={candidate.employeeId}>
-          <span><input type="checkbox" name="employeeIds" checked={selectedIds.includes(candidate.employeeId)} disabled={disabled || candidate.status !== "Available"} onChange={() => onSelect(candidate.employeeId)} /> {candidate.fullName ?? candidate.name}</span>
+          <span><input type="checkbox" name="employeeIds" checked={selectedIds.includes(candidate.employeeId)} disabled={disabled || (candidate.status !== "Available" && !selectedIds.includes(candidate.employeeId))} onChange={() => onSelect(candidate.employeeId)} /> {candidate.fullName ?? candidate.name}</span>
           <span>{candidate.status}</span>
           {candidate.status === "Available" && candidate.detail && (
             <small className="overtime-preview">Overtime warning · {candidate.detail}</small>

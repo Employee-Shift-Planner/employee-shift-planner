@@ -92,3 +92,11 @@
 .planner-time-off span { font-size: 11px; }
 .planner-shift b { white-space: normal; overflow: visible; }
 .planner-shift .whoff { display: block; color: #854d0e; font-size: 11px; font-weight: 800; }
+.calendar-add { background: transparent; border: 0; color: var(--blue); font: inherit; font-weight: 600; cursor: pointer; }
+.calendar-add:hover, .calendar-add:focus-visible { background: #eaf2ff; }
+.planner-day-cell { display: flex; flex-direction: column; }
+.planner-day-cell .calendar-add { flex: 1; min-height: 28px; border-radius: 6px; font-size: 13px; }
+.planner-day-cell .calendar-add span { color: var(--muted); font-size: 11px; }
+.coverage-scroll :is(th, td):has(.calendar-add) { padding: 0; }
+.coverage-scroll .calendar-add { width: 100%; white-space: nowrap; padding: 14px 10px; }
+.coverage-scroll td .calendar-add { color: inherit; }

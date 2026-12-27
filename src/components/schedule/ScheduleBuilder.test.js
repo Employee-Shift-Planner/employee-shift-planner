@@ -70,10 +70,10 @@ test("coverage filters use the assigned shift role for rotating employees", () =
   ]} weekStart={weekStart} days={days} onOpenShift={() => {}} />);
   fireEvent.click(screen.getByRole("tab", { name:"Coverage view" }));
   fireEvent.change(screen.getByLabelText("Position"), { target:{ value:"Dining" } });
-  expect(within(screen.getByRole("row", { name:/Scheduled/ })).getAllByRole("cell")[3]).toHaveTextContent("1");
+  expect(within(screen.getByRole("row", { name:/Scheduled/ })).getByRole("button", { name: /scheduled .* at 8:00 AM/ })).toHaveTextContent("1");
   expect(screen.queryByText("GAP")).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Position"), { target:{ value:"Server" } });
-  expect(within(screen.getByRole("row", { name:/Scheduled/ })).getAllByRole("cell")[3]).toHaveTextContent("0");
+  expect(within(screen.getByRole("row", { name:/Scheduled/ })).getByRole("button", { name: /scheduled .* at 8:00 AM/ })).toHaveTextContent("0");
 });
 
 

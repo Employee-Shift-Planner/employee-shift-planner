@@ -37,3 +37,14 @@
   .create-submit-bar .end { gap: 8px; margin: 0; }
   .create-submit-bar .btn { flex: 1; min-width: 0; }
 }
+.app-modal.calendar-create { width: min(980px, calc(100vw - 24px)); }
+.calendar-create-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.calendar-create-heading h2 { margin: 0; }
+.calendar-create .create { grid-template-columns: 1fr 1fr; gap: 18px; padding-bottom: 0; }
+.calendar-create .create > * { min-width: 0; }
+.calendar-create .details { min-height: 0; }
+.calendar-create .create-submit-bar { position: static; padding: 8px 0; box-shadow: none; }
+@media (max-width: 800px) {
+  .app-modal.calendar-create { padding: 14px; }
+  .calendar-create .create { grid-template-columns: minmax(0, 1fr); }
+}

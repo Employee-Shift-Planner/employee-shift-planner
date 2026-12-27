@@ -1,3 +1,4 @@
+import { ShiftCreator } from "./CreateShiftPage";
 import useTimeFormatPicker from "../components/ui/useTimeFormatPicker";
 import { useWorkWeekStartDay } from "../api/organization";
 import { useConfirm } from "../components/ui/ConfirmProvider";
@@ -36,6 +37,7 @@ export default function SchedulePage() {
   const confirm = useConfirm();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [slot, setSlot] = useState(null);
   const [selectedShift, setSelectedShift] = useState(null);
   const [publishOpen, setPublishOpen] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
@@ -179,8 +181,9 @@ export default function SchedulePage() {
           detail={shifts.error?.message}
         />
       ) : (
-        <ScheduleBuilder timeOff={timeOff.data ?? []} days={days} weekStart={weekStart} shifts={shifts.data} employees={employees.data ?? []} requirements={requirements.data ?? []} onOpenShift={setSelectedShift} />
+        <ScheduleBuilder onCreate={setSlot} timeOff={timeOff.data ?? []} days={days} weekStart={weekStart} shifts={shifts.data} employees={employees.data ?? []} requirements={requirements.data ?? []} onOpenShift={setSelectedShift} />
       )}
+      {slot && <ShiftCreator selectedWeek={weekStart} slot={slot} onClose={() => setSlot(null)} />}
       {selectedShift ? (
         <ShiftManagerDialog shift={selectedShift} onClose={() => setSelectedShift(null)} />
       ) : null}

@@ -3,13 +3,16 @@ import { useEffect, useMemo, useState } from "react";
 import Button from "../ui/Button";
 import StateMessage from "../ui/StateMessage";
 import { useCancelShift, useCreateShift, useShiftCandidates, useUpdateShift } from "../../api/schedule";
-import { formatClock, formatShiftRange, toDateParam, toOrganizationInstant } from "../../lib/format";
+import { formatClock, formatShiftRange, toDateParam, toOrganizationDateTimeInput, toOrganizationInstant } from "../../lib/format";
 import "./ScheduleBuilder.css";
 
 const VIEWS = ["Employee", "Position", "Coverage"];
-const dayIndex = (value, weekStart) => Math.max(0, Math.min(6, Math.floor((new Date(value) - weekStart) / 86400000)));
+const dayIndex = (value, weekStart) => {
+  const date = toOrganizationDateTimeInput(value).slice(0, 10);
+  return (Date.parse(date) - Date.parse(toDateParam(weekStart))) / 86400000;
+};
 
-export default function ScheduleBuilder({ shifts, employees, requirements, weekStart, days, onOpenShift, timeOff = [] }) {
+export default function ScheduleBuilder({ shifts, employees, requirements, weekStart, days, onOpenShift, onCreate, timeOff = [] }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [view, setView] = useState("Employee");
   const [selected, setSelected] = useState([]);
@@ -111,10 +114,10 @@ export default function ScheduleBuilder({ shifts, employees, requirements, weekS
     {(update.isError || create.isError || cancel.isError) ? <StateMessage tone="error" title="Schedule change was not saved" detail={(update.error ?? create.error ?? cancel.error)?.message} /> : null}
 
     <div id="schedule-view-panel" role="tabpanel" aria-labelledby={`view-tab-${view}`} tabIndex={0}>
-    {view === "Employee" ? <EmployeeView timeOff={visibleTimeOff} employees={filteredEmployees} shifts={filteredShifts} days={days} weekStart={weekStart} selected={selected} toggle={toggle} open={onOpenShift} reassign={reassign} busy={busy} /> : null}
+    {view === "Employee" ? <EmployeeView onCreate={onCreate} timeOff={visibleTimeOff} employees={filteredEmployees} shifts={filteredShifts} days={days} weekStart={weekStart} selected={selected} toggle={toggle} open={onOpenShift} reassign={reassign} busy={busy} /> : null}
     {view !== "Employee" && visibleTimeOff.length ? <section className="card"><h2>Time off this week</h2>{visibleTimeOff.map(item => <p key={item.id}>{item.employeeName} · {item.type} · {item.status} · {item.startDate} – {item.endDate}</p>)}</section> : null}
     {view === "Position" ? <PositionView shifts={filteredShifts} selected={selected} toggle={toggle} open={onOpenShift} /> : null}
-    {view === "Coverage" ? <CoverageView shifts={filteredShifts} requirements={requirements} employees={employeeById} weekStart={weekStart} days={days} positionFilter={positionFilter} /> : null}
+    {view === "Coverage" ? <CoverageView onCreate={onCreate} shifts={filteredShifts} requirements={requirements} employees={employeeById} weekStart={weekStart} days={days} positionFilter={positionFilter} /> : null}
     </div>
   </section>;
 }
@@ -139,15 +142,28 @@ const leaveOnDay = (requests, weekStart, index) => {
   return requests.filter(item => item.startDate <= day && day <= item.endDate);
 };
 
-function EmployeeView({ timeOff, employees, shifts, days, weekStart, selected, toggle, open, reassign, busy }) {
-  return <><div className="planner-grid card"><div className="planner-grid-row planner-grid-head"><b>Employee</b>{days.map(day => <b key={day}>{day}</b>)}</div>
+function EmployeeView({ onCreate, timeOff, employees, shifts, days, weekStart, selected, toggle, open, reassign, busy }) {
+  return <><div className="planner-grid card"><div className="planner-grid-row planner-grid-head"><b>Employee</b>{days.map((day, index) => <button className="calendar-add" key={day} aria-label={`Create shift on ${day}`} onClick={() => onCreate({ day: index })}>{day} ＋</button>)}</div>
     {employees.map(employee => <div className="planner-grid-row" key={employee.employeeId} onDragOver={e => e.preventDefault()} onDrop={e => { const shift=shifts.find(x => x.id === Number(e.dataTransfer.getData("text/shift-id"))); if (shift && !busy) reassign(shift, employee.employeeId); }}>
       <strong>{employee.fullName}<small>{employee.positionTitle || "Unassigned"}</small></strong>
-      {days.map((day, index) => <div className="planner-day-cell" key={day}>{leaveOnDay(timeOff.filter(item => item.employeeId === employee.employeeId), weekStart, index).map(item => <TimeOffCell key={item.id} request={item} />)}{shifts.filter(x => x.employeeId === employee.employeeId && dayIndex(x.startTime, weekStart) === index).map(shift => <ShiftCell key={shift.id} shift={shift} selected={selected.includes(shift.id)} toggle={toggle} open={open} />)}{!leaveOnDay(timeOff.filter(item => item.employeeId === employee.employeeId), weekStart, index).length && !shifts.some(x => x.employeeId === employee.employeeId && dayIndex(x.startTime, weekStart) === index) ? <span className="off">OFF</span> : null}</div>)}
-    </div>)}</div><MobileEmployeeView timeOff={timeOff} employees={employees} shifts={shifts} days={days} weekStart={weekStart} open={open} /></>;
+      {days.map((day, index) => {
+        const leave = leaveOnDay(timeOff.filter(item => item.employeeId === employee.employeeId), weekStart, index);
+        const daily = shifts.filter(x => x.employeeId === employee.employeeId && dayIndex(x.startTime, weekStart) === index);
+        return <div className="planner-day-cell" key={day}>
+          {leave.map(item => <TimeOffCell key={item.id} request={item} />)}
+          {daily.map(shift => <ShiftCell key={shift.id} shift={shift} selected={selected.includes(shift.id)} toggle={toggle} open={open} />)}
+          {!leave.some(item => item.status === "Approved") && (
+            <button className="calendar-add" disabled={busy} aria-label={`Create shift for ${employee.fullName} on ${day}`}
+              onClick={() => onCreate({ day: index, employeeId: employee.employeeId, role: employee.positionTitle })}>
+              {!daily.length && !leave.length && <span>OFF </span>}＋
+            </button>
+          )}
+        </div>;
+      })}
+    </div>)}</div><MobileEmployeeView onCreate={onCreate} timeOff={timeOff} employees={employees} shifts={shifts} days={days} weekStart={weekStart} open={open} /></>;
 }
 
-function MobileEmployeeView({ timeOff, employees, shifts, days, weekStart, open }) {
+function MobileEmployeeView({ onCreate, timeOff, employees, shifts, days, weekStart, open }) {
   const [day, setDay] = useState(() => Math.max(0, Math.min(6, Math.floor((new Date() - weekStart) / 86400000))));
   useEffect(() => { setDay(Math.max(0, Math.min(6, Math.floor((new Date() - weekStart) / 86400000)))); }, [weekStart]);
   const employeeById = Object.fromEntries(employees.map(employee => [employee.employeeId, employee]));
@@ -157,6 +173,7 @@ function MobileEmployeeView({ timeOff, employees, shifts, days, weekStart, open 
     <div className="mobile-day-tabs" role="tablist" aria-label="Choose schedule day">{days.map((label, index) => <button key={label} id={`day-tab-${index}`} role="tab" aria-controls="mobile-day-panel" tabIndex={day === index ? 0 : -1} aria-selected={day === index} onKeyDown={event => tabKeyboard(event, index, days.length, setDay)} onClick={() => setDay(index)}><span>{label.split(" ")[0]}</span><b>{label.match(/\d+/)?.[0] ?? index + 1}</b></button>)}</div>
     <div id="mobile-day-panel" role="tabpanel" aria-labelledby={`day-tab-${day}`} tabIndex={0}>
     <div className="mobile-day-heading"><button disabled={day === 0} onClick={() => moveDay(-1)} aria-label="Previous day">←</button><div><b>{days[day]}</b><span>{dayShifts.length} {dayShifts.length === 1 ? "shift" : "shifts"}</span></div><button disabled={day === 6} onClick={() => moveDay(1)} aria-label="Next day">→</button></div>
+    <Button tone="gray" onClick={() => onCreate({ day })}>+ Create shift for {days[day]}</Button>
     {leaveOnDay(timeOff, weekStart, day).map(item => <div key={item.id}><b>{item.employeeName}</b><TimeOffCell request={item} /></div>)}
     <div className="mobile-shift-list">{dayShifts.length ? dayShifts.map(shift => { const employee = employeeById[shift.employeeId]; const initials = (employee?.fullName || shift.employeeName || "Open shift").split(" ").map(part => part[0]).slice(0, 2).join(""); return <button className="mobile-shift-card" key={shift.id} onClick={() => open(shift)}><span className="mobile-shift-avatar">{initials}</span><span className="mobile-shift-copy"><b>{employee?.fullName || shift.employeeName || "Open shift"}</b><small>{shift.role || employee?.positionTitle || "Shift"}</small><strong>{shift.isWorkingDayOff && "WHOFF · "}{formatShiftRange(shift.startTime, shift.endTime)}</strong><span className="mobile-shift-action">Edit or reassign</span></span><span className={`mobile-shift-status ${shift.isPublished ? "published" : "draft"}`}>{shift.isPublished ? "Published" : "Draft"}</span><span className="mobile-shift-chevron" aria-hidden="true">›</span></button>; }) : <div className="mobile-schedule-empty"><b>No shifts scheduled</b><span>This day is clear. Choose another day to continue.</span></div>}</div>
     </div>
@@ -169,14 +186,32 @@ function PositionView({ shifts, selected, toggle, open }) {
   return <div className="position-view">{groups.map(([position, items]) => <section className="card" key={position}><h2>{position}</h2>{items.sort((a,b) => new Date(a.startTime)-new Date(b.startTime)).map(shift => <ShiftCell key={shift.id} shift={shift} selected={selected.includes(shift.id)} toggle={toggle} open={open} />)}</section>)}</div>;
 }
 
-function CoverageView({ shifts, requirements, employees, weekStart, days, positionFilter }) {
+function CoverageView({ onCreate, shifts, requirements, employees, weekStart, days, positionFilter }) {
   const [day, setDay] = useState(0);
-  const hours = Array.from({ length:19 }, (_, i) => i + 5);
+  const hours = Array.from({ length:24 }, (_, i) => i);
   const date = new Date(weekStart); date.setDate(date.getDate() + day);
   const datePart = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   const dayName = date.toLocaleDateString("en-US", { weekday:"long" });
   const relevant = requirements.filter(x => x.isActive && x.dayOfWeek === dayName && (!positionFilter || x.positionTitle === positionFilter));
   const count = hour => { const slot = new Date(toOrganizationInstant(`${datePart}T${String(hour).padStart(2, "0")}:00:00`)); return shifts.filter(shift => new Date(shift.startTime) <= slot && new Date(shift.endTime) > slot && (!positionFilter || (shift.role?.trim() || employees[shift.employeeId]?.positionTitle) === positionFilter)).length; };
   const required = hour => relevant.filter(x => { const start=Number(String(x.startTime).slice(0,2)), end=Number(String(x.endTime).slice(0,2)); return start < end ? hour >= start && hour < end : hour >= start || hour < end; }).reduce((sum,x) => sum + x.requiredEmployees, 0);
-  return <section className="coverage-view card"><div className="coverage-day-tabs">{days.map((label,index) => <button className={day === index ? "active" : ""} onClick={() => setDay(index)} key={label}>{label}</button>)}</div><div className="coverage-scroll"><table><thead><tr><th></th>{hours.map(hour => <th key={hour}>{formatClock(`${hour}:00`)}</th>)}</tr></thead><tbody><tr><th>Required</th>{hours.map(hour => <td key={hour}>{required(hour)}</td>)}</tr><tr><th>Scheduled</th>{hours.map(hour => { const scheduled=count(hour), needed=required(hour); return <td className={scheduled < needed ? "gap" : ""} key={hour}>{scheduled}{scheduled < needed ? <small>GAP</small> : null}</td>; })}</tr></tbody></table></div></section>;
+  const add = hour => onCreate({ day, hour, role: positionFilter });
+  return <section className="coverage-view card">
+    <div className="coverage-day-tabs">{days.map((label,index) => <button className={day === index ? "active" : ""} onClick={() => setDay(index)} key={label}>{label}</button>)}</div>
+    <p>Choose a day, then click a time or staffing count to create a shift.</p>
+    <div className="coverage-scroll"><table>
+      <thead><tr><th>Time</th>{hours.map(hour => <th key={hour}>
+        <button className="calendar-add" aria-label={`Create shift on ${days[day]} at ${formatClock(`${hour}:00`)}`} onClick={() => add(hour)}>{formatClock(`${hour}:00`)}</button>
+      </th>)}</tr></thead>
+      <tbody>{["Required", "Scheduled"].map(row => <tr key={row}><th>{row}</th>{hours.map(hour => {
+        const value = row === "Required" ? required(hour) : count(hour);
+        const gap = row === "Scheduled" && value < required(hour);
+        return <td className={gap ? "gap" : ""} key={hour}>
+          <button className="calendar-add" aria-label={`${value} ${row.toLowerCase()} · Add shift on ${days[day]} at ${formatClock(`${hour}:00`)}`} onClick={() => add(hour)}>
+            {value}{gap && <small>GAP</small>}
+          </button>
+        </td>;
+      })}</tr>)}</tbody>
+    </table></div>
+  </section>;
 }
