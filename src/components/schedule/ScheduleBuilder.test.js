@@ -70,10 +70,10 @@ test("coverage filters use the assigned shift role for rotating employees", () =
   ]} weekStart={weekStart} days={days} onOpenShift={() => {}} />);
   fireEvent.click(screen.getByRole("tab", { name:"Coverage view" }));
   fireEvent.change(screen.getByLabelText("Position"), { target:{ value:"Dining" } });
-  expect(within(screen.getByRole("row", { name:/Scheduled/ })).getAllByRole("cell")[3]).toHaveTextContent("1");
+  expect(within(screen.getByRole("row", { name:/Scheduled/ })).getByRole("button", { name: /scheduled .* at 8:00 AM/ })).toHaveTextContent("1");
   expect(screen.queryByText("GAP")).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Position"), { target:{ value:"Server" } });
-  expect(within(screen.getByRole("row", { name:/Scheduled/ })).getAllByRole("cell")[3]).toHaveTextContent("0");
+  expect(within(screen.getByRole("row", { name:/Scheduled/ })).getByRole("button", { name: /scheduled .* at 8:00 AM/ })).toHaveTextContent("0");
 });
 
 
@@ -88,4 +88,14 @@ test("shows leave on each calendar day with pending and approved labels", () => 
   expect(screen.queryByText("Rejected leave")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("tab", { name:"Position view" }));
   expect(screen.getByRole("heading", { name:"Time off this week" })).toBeInTheDocument();
+});
+
+test("working a day off keeps the shift hours visible in both clock formats", () => {
+  const planner = () => <ScheduleBuilder shifts={[{ ...shifts[0], isWorkingDayOff:true }]} employees={employees} requirements={[]} weekStart={weekStart} days={days} onOpenShift={() => {}} />;
+  const { container, rerender } = render(planner());
+  expect(container.querySelector(".planner-shift")).toHaveTextContent("WHOFF 8:00 AM–4:00 PM");
+  localStorage.setItem("planner-time-format", "24");
+  rerender(planner());
+  localStorage.removeItem("planner-time-format");
+  expect(container.querySelector(".planner-shift")).toHaveTextContent("WHOFF 08:00–16:00");
 });

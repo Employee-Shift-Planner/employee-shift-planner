@@ -1,0 +1,3 @@
+.time-format-picker { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
+.time-format-picker select { color: var(--ink); font: inherit; background: white; border: 1px solid #dbe1eb; padding: 8px; border-radius: 8px; }
+.staffing-list .time-format-picker { margin-top: 12px; }

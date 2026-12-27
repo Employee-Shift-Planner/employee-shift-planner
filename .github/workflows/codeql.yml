@@ -25,11 +25,32 @@ jobs:
           upload: never
           upload-database: false
           output: codeql-results
+      - name: Summarize CodeQL findings
+        shell: bash
+        run: |
+          shopt -s nullglob
+          reports=(codeql-results/*.sarif)
+          if (( ${#reports[@]} == 0 )); then
+            echo "::error::CodeQL did not produce a SARIF report."
+            exit 1
+          fi
+          jq -sr '
+            [.[] | .runs[] | .results[]?] as $results |
+            "## CodeQL findings (\($results | length))",
+            "Showing up to 100 results.",
+            "<pre>",
+            ($results[:100][] |
+              (.locations[0].physicalLocation // {}) as $loc |
+              "\(.ruleId) · \($loc.artifactLocation.uri // "unknown"):\($loc.region.startLine // 0) · \(.message.text // "")"
+              | .[:600] | @html),
+            "</pre>"
+          ' "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"
       - name: Save CodeQL reports
-        if: always()
+        if: always() && vars.UPLOAD_ACTIONS_ARTIFACTS == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: codeql-sarif
           path: codeql-results/*.sarif
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 1

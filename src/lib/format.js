@@ -50,21 +50,17 @@ export const formatWeekRange = (weekStart) => {
     : `${month} ${weekStart.getDate()} – ${endMonth} ${end.getDate()}, ${year}`;
 };
 
-/** "8:00" — 24-hour clock used inside the compact shift blocks. */
-const clock = (date) =>
-  new Intl.DateTimeFormat(undefined, { timeZone: organizationTimeZone(), hour: "numeric", minute: "2-digit", hour12: false }).format(date);
+export const timeFormat = () => localStorage.getItem("planner-time-format") === "24" ? "24" : "12";
 
-/** "8:00–12:00" for a shift block. */
-export const formatShiftRange = (startIso, endIso) =>
-  `${clock(new Date(startIso))}–${clock(new Date(endIso))}`;
-
-/** "8:00 AM–12:00 PM" for the detail and mobile screens. */
-export const formatShiftRangeLong = (startIso, endIso) => {
-  const options = { hour: "numeric", minute: "2-digit", timeZone: organizationTimeZone() };
-  const start = new Date(startIso).toLocaleTimeString(undefined, options);
-  const end = new Date(endIso).toLocaleTimeString(undefined, options);
-  return `${start}–${end}`;
+export const formatClock = (timeOnly) => {
+  const [hour, minute] = String(timeOnly).split(":");
+  if (timeFormat() === "24") return `${hour.padStart(2, "0")}:${minute}`;
+  return `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? "AM" : "PM"}`;
 };
+
+const clock = (instant) => formatClock(toOrganizationDateTimeInput(instant).slice(11));
+export const formatShiftRange = (start, end) => `${clock(start)}–${clock(end)}`;
+export const formatShiftRangeLong = formatShiftRange;
 
 /** Convert an instant to the organization's wall-clock value for datetime-local inputs. */
 export const toOrganizationDateTimeInput = (value) => {
@@ -83,6 +79,7 @@ export const formatShiftDay = (startIso) => formatDayHeading(new Date(startIso))
 
 /** "8a" / "8:30a" — the compact labels inside availability cells. */
 const shortTime = (timeOnly) => {
+  if (timeFormat() === "24") return formatClock(timeOnly);
   const [rawHours, rawMinutes] = String(timeOnly).split(":");
   const hours = Number(rawHours);
   const minutes = Number(rawMinutes);

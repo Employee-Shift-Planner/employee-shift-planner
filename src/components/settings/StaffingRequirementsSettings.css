@@ -16,3 +16,17 @@
 .staffing-list-actions { display: flex; gap: 8px; }
 .staffing-list-actions button { border: 0; padding: 0; color: var(--blue); background: transparent; font: 700 12px inherit; cursor: pointer; }
 @media (max-width: 800px) { .staffing-settings-layout { grid-template-columns: 1fr; } }
+.staffing-form { align-self: start; }
+.staffing-fields, .staffing-days { margin: 0; padding: 0; border: 0; min-width: 0; }
+.staffing-fields { display: grid; gap: 16px; }
+.staffing-days legend { float: left; padding: 0; color: var(--muted); font-size: 13px; font-weight: 700; }
+.staffing-days label { display: flex; justify-content: flex-end; align-items: center; cursor: pointer; }
+.staffing-days input { width: auto; margin: 0; accent-color: var(--blue); }
+.staffing-day-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(43px, 1fr)); gap: 5px; margin-top: 10px; }
+.staffing-day-options button { border: 1px solid #dbe1eb; border-radius: 8px; background: white; color: var(--ink); padding: 10px 0; font-weight: 700; cursor: pointer; }
+.staffing-day-options button[aria-pressed="true"] { color: white; background: var(--blue); border-color: var(--blue); }
+.staffing-day-group h4 { margin: 18px 0 0; padding: 8px 10px; border-radius: 6px; background: #eff4ff; color: var(--ink); font-size: 14px; }
+.staffing-day-group ul { margin: 0; }
+.staffing-day-group li { flex-wrap: wrap; }
+.staffing-form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.staffing-list-actions button:disabled { opacity: .55; cursor: default; }

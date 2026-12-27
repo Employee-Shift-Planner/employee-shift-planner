@@ -1,3 +1,5 @@
+import { ShiftCreator } from "./CreateShiftPage";
+import useTimeFormatPicker from "../components/ui/useTimeFormatPicker";
 import { useWorkWeekStartDay } from "../api/organization";
 import { useConfirm } from "../components/ui/ConfirmProvider";
 import { useMemo, useState } from "react";
@@ -21,6 +23,7 @@ import {
   formatDayHeading,
   formatCurrencyCompact,
   formatPercent,
+  formatClock,
   formatWeekRange,
   startOfWeek,
   toDateParam,
@@ -29,10 +32,12 @@ import { addWeeks, fromDateParam } from "../utils/week";
 import "./SchedulePage.css";
 
 export default function SchedulePage() {
+  const timePicker = useTimeFormatPicker();
   const workWeekStartDay = useWorkWeekStartDay();
   const confirm = useConfirm();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [slot, setSlot] = useState(null);
   const [selectedShift, setSelectedShift] = useState(null);
   const [publishOpen, setPublishOpen] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
@@ -101,6 +106,7 @@ export default function SchedulePage() {
     >
       {publishOpen ? <PublishWeekDialog weekStart={weekStart} draftCount={draftCount} readiness={readiness} publication={publishWeek} onClose={() => setPublishOpen(false)} /> : null}
       <div className="schedule-week-toolbar">
+        {timePicker}
       <nav className="week-navigation" aria-label="Schedule week navigation">
         <Button tone="gray" onClick={() => selectWeek(addWeeks(weekStart, -1))} aria-label="View previous week">
           ← Previous
@@ -131,7 +137,7 @@ export default function SchedulePage() {
         <section className="coverage-warnings" aria-labelledby="coverage-warning-heading">
           <h2 id="coverage-warning-heading">Staffing coverage needed</h2>
           <div>{coverage.data.map((warning) => <article key={`${warning.requirementId}-${warning.date}`}>
-            <b>{warning.dayOfWeek} · {String(warning.startTime).slice(0, 5)}–{String(warning.endTime).slice(0, 5)}</b>
+            <b>{warning.dayOfWeek} · {formatClock(warning.startTime)}–{formatClock(warning.endTime)}</b>
             <span>{warning.positionTitle}: {warning.scheduledEmployees}/{warning.requiredEmployees} scheduled · {warning.missingEmployees} needed</span>
           </article>)}</div>
         </section>
@@ -175,8 +181,9 @@ export default function SchedulePage() {
           detail={shifts.error?.message}
         />
       ) : (
-        <ScheduleBuilder timeOff={timeOff.data ?? []} days={days} weekStart={weekStart} shifts={shifts.data} employees={employees.data ?? []} requirements={requirements.data ?? []} onOpenShift={setSelectedShift} />
+        <ScheduleBuilder onCreate={setSlot} timeOff={timeOff.data ?? []} days={days} weekStart={weekStart} shifts={shifts.data} employees={employees.data ?? []} requirements={requirements.data ?? []} onOpenShift={setSelectedShift} />
       )}
+      {slot && <ShiftCreator selectedWeek={weekStart} slot={slot} onClose={() => setSlot(null)} />}
       {selectedShift ? (
         <ShiftManagerDialog shift={selectedShift} onClose={() => setSelectedShift(null)} />
       ) : null}

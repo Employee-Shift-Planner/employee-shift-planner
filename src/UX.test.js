@@ -100,3 +100,41 @@ test("submitting a new time-off request still protects unsaved review notes", as
   expect(note).toHaveValue("Keep this review draft");
   expect(router.state.location.pathname).toBe("/time-off");
 });
+
+test("calendar creation prefills an employee and saves a draft without navigating away", async () => {
+  global.fetch.mockImplementation(url => {
+    if (String(url).endsWith("/Employee")) return reply([{ employeeId: "E1", fullName: "Alex", positionTitle: "Server" }]);
+    if (String(url).includes("/Schedule/candidates")) return reply([{ employeeId: "E1", fullName: "Alex", status: "Available" }]);
+    if (String(url).includes("Organization")) return reply({ workWeekStartDay: 1, timeZone: "America/Jamaica" });
+    return reply([]);
+  });
+  const router = renderRoute("/schedule?week=2026-09-14");
+  fireEvent.click(await screen.findByRole("button", { name: "Create shift for Alex on WED 16" }));
+  const dialog = await screen.findByRole("dialog", { name: /Create shift/ });
+  expect(within(dialog).queryByLabelText(/Shift role|Required skill/i)).not.toBeInTheDocument();
+  expect(within(dialog).getByLabelText("Starts")).toHaveValue("2026-09-16T08:00");
+  expect(await within(dialog).findByRole("checkbox", { name: /Alex/ })).toBeChecked();
+  fireEvent.click(within(dialog).getByText("Review shift"));
+  fireEvent.click(await screen.findByText("Save draft"));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining("/Schedule/batch"), expect.objectContaining({
+    body: expect.stringContaining('"employeeId":"E1"'),
+  }));
+  const [, options] = global.fetch.mock.calls.find(([url]) => String(url).includes("/Schedule/batch"));
+  const [shift] = JSON.parse(options.body);
+  expect(shift).not.toHaveProperty("role");
+  expect(shift).not.toHaveProperty("requiredSkill");
+  expect(router.state.location.search).toBe("?week=2026-09-14");
+});
+
+test("a late coverage slot opens a four-hour shift across midnight", async () => {
+  renderRoute("/schedule?week=2026-09-14");
+  fireEvent.click(await screen.findByRole("tab", { name: "Coverage view" }));
+  fireEvent.click(screen.getByRole("button", { name: "TUE 15" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create shift on TUE 15 at 11:00 PM" }));
+  const dialog = await screen.findByRole("dialog", { name: /Create shift/ });
+  expect(within(dialog).getByLabelText("Starts")).toHaveValue("2026-09-15T23:00");
+  expect(within(dialog).getByLabelText("Ends")).toHaveValue("2026-09-16T03:00");
+  fireEvent.click(within(dialog).getByText("Cancel"));
+  expect(dialog).not.toBeInTheDocument();
+});

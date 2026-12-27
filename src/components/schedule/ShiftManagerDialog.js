@@ -19,6 +19,7 @@ const BREAK_OPTIONS = [0, 15, 30, 45, 60, 90, 120];
 
 const initialDraft = (shift) => ({
   id: shift.id,
+  isWorkingDayOff: !!shift.isWorkingDayOff,
   employeeId: shift.employeeId,
   role: shift.role ?? "",
   startTime: toLocalInput(shift.startTime),
@@ -57,7 +58,11 @@ export default function ShiftManagerDialog({ shift, onClose }) {
     end: draft.endTime,
     role: draft.role,
     excludeShiftId: shift.id,
+    requiredSkill: draft.requiredSkill,
+    breakMinutes: draft.breakMinutes,
+    isWorkingDayOff: draft.isWorkingDayOff,
   });
+  const candidate = candidates.data?.find(item => item.employeeId === draft.employeeId);
   const busy = updateShift.isPending || cancelShift.isPending || copyShift.isPending;
 
   const employeeOptions = useMemo(() => {
@@ -136,10 +141,14 @@ export default function ShiftManagerDialog({ shift, onClose }) {
             <label>Ends<input required type="datetime-local" value={draft.endTime} onChange={update("endTime")} /></label>
             <label>Required skill<input maxLength="200" value={draft.requiredSkill} onChange={update("requiredSkill")} /></label>
             <label>Break<select value={draft.breakMinutes} onChange={update("breakMinutes")}>{breakOptions.map(minutes => <option key={minutes} value={minutes}>{minutes ? `${minutes} minutes` : "No break"}</option>)}</select></label>
+            <label className="working-day-off"><input type="checkbox" checked={draft.isWorkingDayOff} onChange={e => setDraft({ ...draft, isWorkingDayOff: e.target.checked })} />WHOFF · Working on a day off</label>
             <label className="shift-dialog-notes">Notes<textarea rows="3" value={draft.notes} onChange={update("notes")} /></label>
           </div>
 
           {!validWindow ? <StateMessage tone="error" title="Check the shift times" detail="The end time must be after the start time." /> : null}
+          {candidate?.status === "Available" && candidate.detail && (
+            <p className="overtime-preview" role="status">Overtime warning · {candidate.detail}</p>
+          )}
           {candidates.isError ? <StateMessage tone="error" title="Could not check employee availability" detail={candidates.error?.message} /> : null}
           {error ? <StateMessage tone="error" title="Could not manage shift" detail={error.message} /> : null}
           {message ? <p className="shift-dialog-success" role="status">{message}</p> : null}

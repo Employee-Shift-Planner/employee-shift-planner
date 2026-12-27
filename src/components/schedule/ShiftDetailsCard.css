@@ -1,5 +1,5 @@
 .details {
-  height: 650px;
+  align-self: start;
   padding: 18px 22px;
 }
 
@@ -13,6 +13,9 @@
 @media (max-width: 700px) {
   .details {
     height: auto;
-    min-height: 460px;
+
   }
 }
+
+.details label.working-day-off { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; }
+.details .working-day-off input { width: 17px; height: 17px; margin: 0; accent-color: var(--blue); }
