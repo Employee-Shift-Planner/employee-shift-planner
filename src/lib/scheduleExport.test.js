@@ -39,3 +39,9 @@ test("shows WHOFF and military time for an overnight assignment", () => {
   localStorage.removeItem("planner-time-format");
   expect(grid.rows[0][1]).toBe("WHOFF 16:00-00:00 (+1d)");
 });
+
+test("omits the overnight marker only in PDF schedules", () => {
+  const shifts = [{ employeeId: "E1", startTime: "2026-10-12T22:00:00-05:00", endTime: "2026-10-13T06:00:00-05:00" }];
+  expect(scheduleGrid(week, shifts, employees, "pdf").rows[0][1]).toBe("10p-6a");
+  expect(scheduleGrid(week, shifts, employees, "excel").rows[0][1]).toBe("10p-6a (+1d)");
+});
