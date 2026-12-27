@@ -22,8 +22,16 @@ const refresh = (queryClient) => {
 export function useCreateStaffingRequirement() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (value) => post("/StaffingRequirements", value),
-    onSuccess: () => refresh(queryClient),
+    mutationFn: async ({ days, ...values }) => {
+      for (const dayOfWeek of days) {
+        try {
+          await post("/StaffingRequirements", { ...values, dayOfWeek });
+        } catch (error) {
+          throw Object.assign(new Error(`Could not save ${dayOfWeek}. ${error.message}`), { dayOfWeek });
+        }
+      }
+    },
+    onSettled: () => refresh(queryClient),
   });
 }
 
