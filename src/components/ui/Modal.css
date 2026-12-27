@@ -6,3 +6,4 @@
 .modal-field { display: grid; gap: 8px; font-weight: 600; margin-top: 18px; }
 .modal-field input, .modal-field select, .modal-field textarea { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
 @media (max-width: 430px) { .modal-actions .btn { flex: 1 1 100%; } }
+.overtime-preview { grid-column: 1 / -1; display: block; padding: 10px 12px; border-radius: 8px; background: #fff4d6; color: #794409; font-size: 13px; line-height: 1.5; }

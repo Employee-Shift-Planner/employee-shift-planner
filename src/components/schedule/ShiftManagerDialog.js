@@ -62,6 +62,7 @@ export default function ShiftManagerDialog({ shift, onClose }) {
     breakMinutes: draft.breakMinutes,
     isWorkingDayOff: draft.isWorkingDayOff,
   });
+  const candidate = candidates.data?.find(item => item.employeeId === draft.employeeId);
   const busy = updateShift.isPending || cancelShift.isPending || copyShift.isPending;
 
   const employeeOptions = useMemo(() => {
@@ -145,6 +146,9 @@ export default function ShiftManagerDialog({ shift, onClose }) {
           </div>
 
           {!validWindow ? <StateMessage tone="error" title="Check the shift times" detail="The end time must be after the start time." /> : null}
+          {candidate?.status === "Available" && candidate.detail && (
+            <p className="overtime-preview" role="status">Overtime warning · {candidate.detail}</p>
+          )}
           {candidates.isError ? <StateMessage tone="error" title="Could not check employee availability" detail={candidates.error?.message} /> : null}
           {error ? <StateMessage tone="error" title="Could not manage shift" detail={error.message} /> : null}
           {message ? <p className="shift-dialog-success" role="status">{message}</p> : null}

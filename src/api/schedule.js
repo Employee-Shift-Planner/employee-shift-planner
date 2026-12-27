@@ -1,3 +1,4 @@
+import useOvertimeApproval from "./useOvertimeApproval";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { del, get, post, put, query } from "./client";
 import { startOfWeek, toDateParam, toOrganizationInstant } from "../lib/format";
@@ -55,10 +56,11 @@ export function useShiftCandidates({ start, end, role, requiredSkill, breakMinut
 }
 
 export function useCreateShift() {
+  const submit = useOvertimeApproval();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (shift) => post("/Schedule", withScheduleOffsets(shift)),
+    mutationFn: (shift) => submit(post, "/Schedule", withScheduleOffsets(shift)),
     onSuccess: () => {
       // The new shift changes the calendar, the roster and every report.
       queryClient.invalidateQueries({ queryKey: ["schedule"] });
@@ -69,9 +71,10 @@ export function useCreateShift() {
 }
 
 export function useCreateShifts() {
+  const submit = useOvertimeApproval();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: shifts => post("/Schedule/batch", shifts.map(withScheduleOffsets)),
+    mutationFn: shifts => submit(post, "/Schedule/batch", shifts.map(withScheduleOffsets)),
     onSuccess: () => invalidateScheduleData(queryClient),
   });
 }
@@ -83,10 +86,11 @@ const invalidateScheduleData = (queryClient) => {
 };
 
 export function useUpdateShift() {
+  const submit = useOvertimeApproval();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (shift) => put(`/Schedule/${encodeURIComponent(shift.id)}`, withScheduleOffsets(shift)),
+    mutationFn: (shift) => submit(put, `/Schedule/${encodeURIComponent(shift.id)}`, withScheduleOffsets(shift)),
     onSuccess: () => invalidateScheduleData(queryClient),
   });
 }
@@ -111,13 +115,14 @@ export function usePublishWeek(weekStart) {
 }
 
 export function useCopyWeek(targetWeekStart) {
+  const submit = useOvertimeApproval();
   const queryClient = useQueryClient();
   const target = targetWeekStart ?? startOfWeek();
   const source = new Date(target);
   source.setDate(source.getDate() - 7);
 
   return useMutation({
-    mutationFn: () => post("/Schedule/week/copy", {
+    mutationFn: () => submit(post, "/Schedule/week/copy", {
       sourceWeekStart: toDateParam(source),
       targetWeekStart: toDateParam(target),
     }),

@@ -1,3 +1,4 @@
+import ConfirmProvider from "./components/ui/ConfirmProvider";
 import { storeSession } from "./api/client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -9,7 +10,7 @@ const response = body => Promise.resolve({ ok:true, status:200, text:() => Promi
 const managerSession = () => {
   storeSession("test-token", { id:1, email:"manager@test.local", role:"Supervisor", employeeId:"E1" });
 };
-const renderPage = page => render(<QueryClientProvider client={new QueryClient({ defaultOptions:{ queries:{ retry:false } } })}><MemoryRouter>{page}</MemoryRouter></QueryClientProvider>);
+const renderPage = page => render(<QueryClientProvider client={new QueryClient({ defaultOptions:{ queries:{ retry:false } } })}><MemoryRouter><ConfirmProvider>{page}</ConfirmProvider></MemoryRouter></QueryClientProvider>);
 
 beforeEach(() => { localStorage.clear(); managerSession(); jest.restoreAllMocks(); });
 
