@@ -12,11 +12,11 @@ test("builds a seven-day roster with shaded-cell OFF values and organization-loc
     { employeeName: "Guest worker", startTime: "2026-10-12T13:00:00Z", endTime: "2026-10-12T21:00:00Z" },
   ];
   const grid = scheduleGrid(week, shifts, employees);
-  expect(grid.headers).toEqual(["NAMES", "12\nMON", "13\nTUE", "14\nWED", "15\nTHU", "16\nFRI", "17\nSAT", "18\nSUN"]);
+  expect(grid.headers).toEqual(["NAMES", "12\nMON", "13\nTUE", "14\nWED", "15\nTHU", "16\nFRI", "17\nSAT", "18\nSUN", "WEEKLY\nHOURS"]);
   expect(grid.rows).toEqual([
-    ["JOHN BROWN", "10p-6a (+1d)", ...Array(6).fill("OFF")],
-    ["ALICIA REID", ...Array(7).fill("OFF")],
-    ["GUEST WORKER", "8a-4p", ...Array(6).fill("OFF")],
+    ["JOHN BROWN", "10p-6a (+1d)", ...Array(6).fill("OFF"), "8h"],
+    ["ALICIA REID", ...Array(7).fill("OFF"), "0h"],
+    ["GUEST WORKER", "8a-4p", ...Array(6).fill("OFF"), "8h"],
   ]);
 });
 
@@ -44,4 +44,15 @@ test("omits the overnight marker only in PDF schedules", () => {
   const shifts = [{ employeeId: "E1", startTime: "2026-10-12T22:00:00-05:00", endTime: "2026-10-13T06:00:00-05:00" }];
   expect(scheduleGrid(week, shifts, employees, "pdf").rows[0][1]).toBe("10p-6a");
   expect(scheduleGrid(week, shifts, employees, "excel").rows[0][1]).toBe("10p-6a (+1d)");
+});
+
+test.each(["pdf", "excel"])("%s ends with paid hours including overnight carry-in and excluding next week", format => {
+  const shifts = [
+    { employeeId: "E1", startTime: "2026-10-11T22:00:00-05:00", endTime: "2026-10-12T02:00:00-05:00", breakMinutes: 30 },
+    { employeeId: "E1", startTime: "2026-10-18T21:00:00-05:00", endTime: "2026-10-19T05:00:00-05:00", isWorkingDayOff: true },
+  ];
+  const grid = scheduleGrid(week, shifts, employees, format);
+  expect(grid.headers[8]).toBe("WEEKLY\nHOURS");
+  expect(grid.rows[0][8]).toBe("4h 30m");
+  expect(grid.rows[1][8]).toBe("0h");
 });
