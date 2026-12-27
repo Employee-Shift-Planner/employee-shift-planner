@@ -102,13 +102,23 @@ test("submitting a new time-off request still protects unsaved review notes", as
 });
 
 test("calendar creation prefills an employee and saves a draft without navigating away", async () => {
+  let covered = false;
   global.fetch.mockImplementation(url => {
+    if (String(url).includes("/Schedule/batch")) covered = true;
+    if (String(url).includes("/StaffingRequirements/coverage")) return reply(covered ? [] : [{
+      requirementId: 1, dayOfWeek: "Wednesday", date: "2026-09-16", startTime: "08:00", endTime: "12:00",
+      positionTitle: "Server", scheduledEmployees: 0, requiredEmployees: 1, missingEmployees: 1,
+    }]);
     if (String(url).endsWith("/Employee")) return reply([{ employeeId: "E1", fullName: "Alex", positionTitle: "Server" }]);
     if (String(url).includes("/Schedule/candidates")) return reply([{ employeeId: "E1", fullName: "Alex", status: "Available" }]);
     if (String(url).includes("Organization")) return reply({ workWeekStartDay: 1, timeZone: "America/Jamaica" });
     return reply([]);
   });
   const router = renderRoute("/schedule?week=2026-09-14");
+  const summary = await screen.findByText(/Staffing coverage needed · 1 gap/);
+  expect(summary.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(summary);
+  expect(screen.getByText(/Server: 0\/1 scheduled/)).toBeVisible();
   fireEvent.click(await screen.findByRole("button", { name: "Create shift for Alex on WED 16" }));
   const dialog = await screen.findByRole("dialog", { name: /Create shift/ });
   expect(within(dialog).queryByLabelText(/Shift role|Required skill/i)).not.toBeInTheDocument();
@@ -120,6 +130,7 @@ test("calendar creation prefills an employee and saves a draft without navigatin
   expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining("/Schedule/batch"), expect.objectContaining({
     body: expect.stringContaining('"employeeId":"E1"'),
   }));
+  await waitFor(() => expect(summary).not.toBeInTheDocument());
   const [, options] = global.fetch.mock.calls.find(([url]) => String(url).includes("/Schedule/batch"));
   const [shift] = JSON.parse(options.body);
   expect(shift).not.toHaveProperty("role");

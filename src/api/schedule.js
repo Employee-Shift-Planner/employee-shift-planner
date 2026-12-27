@@ -61,12 +61,7 @@ export function useCreateShift() {
 
   return useMutation({
     mutationFn: (shift) => submit(post, "/Schedule", withScheduleOffsets(shift)),
-    onSuccess: () => {
-      // The new shift changes the calendar, the roster and every report.
-      queryClient.invalidateQueries({ queryKey: ["schedule"] });
-      queryClient.invalidateQueries({ queryKey: ["employees"] });
-      queryClient.invalidateQueries({ queryKey: ["reports"] });
-    },
+    onSuccess: () => invalidateScheduleData(queryClient),
   });
 }
 
@@ -79,7 +74,8 @@ export function useCreateShifts() {
   });
 }
 
-const invalidateScheduleData = (queryClient) => {
+export const invalidateScheduleData = (queryClient) => {
+  queryClient.invalidateQueries({ queryKey: ["staffing-requirements", "coverage"] });
   queryClient.invalidateQueries({ queryKey: ["schedule"] });
   queryClient.invalidateQueries({ queryKey: ["employees"] });
   queryClient.invalidateQueries({ queryKey: ["reports"] });
