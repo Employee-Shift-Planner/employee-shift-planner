@@ -134,13 +134,15 @@ export default function SchedulePage() {
       {holidays.isSuccess && holidays.data.length ? <section className="holiday-week" aria-label="Holidays this week">{holidays.data.map((holiday) => <article key={holiday.id}><b>{holiday.date} · {holiday.name}</b><span>{holiday.schedulingPolicy === "Closed" ? "Closed — shifts cannot be assigned" : holiday.schedulingPolicy === "Warning" ? "Review holiday staffing" : "Holiday"}</span></article>)}</section> : null}
       {coverage.isError ? <StateMessage tone="error" title="Could not check staffing coverage" detail={coverage.error?.message} /> : null}
       {coverage.isSuccess && coverage.data.length > 0 ? (
-        <section className="coverage-warnings" aria-labelledby="coverage-warning-heading">
-          <h2 id="coverage-warning-heading">Staffing coverage needed</h2>
+        <details className="coverage-warnings" key={toDateParam(weekStart)}>
+          <summary>Staffing coverage needed · {coverage.data.length} {coverage.data.length === 1 ? "gap" : "gaps"}
+            {coverage.isFetching && " · Updating…"}
+          </summary>
           <div>{coverage.data.map((warning) => <article key={`${warning.requirementId}-${warning.date}`}>
             <b>{warning.dayOfWeek} · {formatClock(warning.startTime)}–{formatClock(warning.endTime)}</b>
             <span>{warning.positionTitle}: {warning.scheduledEmployees}/{warning.requiredEmployees} scheduled · {warning.missingEmployees} needed</span>
           </article>)}</div>
-        </section>
+        </details>
       ) : null}
       {publishWeek.isError ? (
         <StateMessage tone="error" title="Could not publish this week" detail={publishWeek.error?.message} />
