@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { CircleHelp } from "lucide-react";
 import { isAdministrator } from "../../api/auth";
 import { useOrganizationSettings, useSaveOrganizationSettings } from "../../api/organization";
 import Button from "../ui/Button";
@@ -16,6 +17,59 @@ const POLICY_FIELDS = [
   ["overtimeMultiplier", "Overtime multiplier", 1, 100, 0.01, 1.5],
 ];
 const policyDefaults = Object.fromEntries(POLICY_FIELDS.map(([key, , , , , value]) => [key, value]));
+
+const fieldHelp = {
+  countryCode: "Saving this country also updates the country used to import public holidays.",
+  regionCode: "Enter a subdivision code to include regional holidays, such as JM-01 for Kingston. Leave it blank for nationwide holidays only.",
+  timeZone: "Choose the local time zone where your team works, even if you’re setting up the schedule from somewhere else.",
+  workWeekStartDay: "Weekly schedules, reports and hour limits start on this day. Choosing Monday sets the end to Sunday.",
+  workWeekEndDay: "The work week always lasts seven days. Choosing Saturday as the last day moves the start to Sunday.",
+  minimumRestHours: "Time required between one shift ending and the next starting. With 8 hours of rest, someone finishing at 10 PM can start at 6 AM. Enter 0 to disable this rule.",
+  maximumShiftHours: "The longest allowed shift, measured from start to finish, including breaks.",
+  breakRequiredAfterHours: "A break is required only when a shift exceeds this length. With 6 hours selected, a 6-hour shift needs no break. Enter 0 to disable this rule.",
+  minimumBreakMinutes: "For shifts that require a break, enter the shortest allowed break in minutes.",
+  hourlyRate: "Payroll uses this amount per hour in the selected currency whenever an employee has no individual rate.",
+  overtimeMultiplier: "Multiply the employee’s hourly rate by this number for overtime hours. For example, 1.5 means time and a half. This setting does not change when overtime begins.",
+};
+
+function SettingField({ field, label, children }) {
+  const id = useId();
+  const help = fieldHelp[field];
+  const [open, setOpen] = useState(false);
+  const trigger = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = event => {
+      if (event.key === "Escape" || (event.type === "pointerdown" && !trigger.current?.contains(event.target))) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("keydown", dismiss);
+    document.addEventListener("pointerdown", dismiss);
+    return () => {
+      document.removeEventListener("keydown", dismiss);
+      document.removeEventListener("pointerdown", dismiss);
+    };
+  }, [open]);
+
+  return <div className="organization-field">
+    <div className="organization-caption">
+      <label htmlFor={id}>{label}</label>
+      {help && <span ref={trigger} className="organization-help"
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => { if (!trigger.current?.contains(document.activeElement)) setOpen(false); }}>
+        <button type="button" aria-label={`Help for ${label}`} aria-describedby={`${id}-help`}
+          onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+          onClick={() => setOpen(true)}>
+          <CircleHelp size={16} aria-hidden="true" />
+        </button>
+        <span id={`${id}-help`} role="tooltip" hidden={!open}>{help}</span>
+      </span>}
+    </div>
+    {children(id)}
+  </div>;
+}
 
 const WEEK_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -63,18 +117,18 @@ export default function OrganizationSettings() {
     {!form.isConfigured && administrator ? <p className="organization-detection">Detecting your location and regional defaults… Your browser may request location permission.</p> : null}
     {!administrator ? <p className="organization-readonly">Only administrators can change these organization-wide settings.</p> : null}
     <form className="card organization-form" onSubmit={submit}>
-      <label>Location<input required maxLength="120" disabled={!administrator || save.isPending} value={form.locationName} onChange={change("locationName")} placeholder="Kingston office" /></label>
-      <label>Country<select required disabled={!administrator || save.isPending} value={form.countryCode} onChange={change("countryCode")}>{withCurrentCountry(form.countryCode).map(({ code, name }) => <option key={code} value={code}>{name} ({code})</option>)}</select></label>
-      <label>Region code<input maxLength="20" disabled={!administrator || save.isPending} value={form.regionCode} onChange={change("regionCode")} placeholder="Optional" /></label>
-      <label>Timezone<select required disabled={!administrator || save.isPending} value={form.timeZone} onChange={change("timeZone")}>{withCurrentOption(timeZoneOptions(), form.timeZone).map(zone => <option key={zone}>{zone}</option>)}</select></label>
-      <label>Currency<select required disabled={!administrator || save.isPending} value={form.currency} onChange={change("currency")}>{withCurrentOption(CURRENCY_OPTIONS, form.currency).map(currency => <option key={currency}>{currency}</option>)}</select></label>
-      <label>Work week starts<select disabled={!administrator || save.isPending} value={form.workWeekStartDay ?? 1} onChange={event => { save.reset(); setForm(value => ({ ...value, workWeekStartDay:Number(event.target.value) })); }}>{WEEK_DAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>
-      <label>Work week ends<select disabled={!administrator || save.isPending} value={((form.workWeekStartDay ?? 1) + 6) % 7} onChange={event => { save.reset(); setForm(value => ({ ...value, workWeekStartDay:(Number(event.target.value) + 1) % 7 })); }}>{WEEK_DAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>
-      {POLICY_FIELDS.map(([key, label, min, max, step]) => <label key={key}>{label}<input
+      <SettingField field="locationName" label="Location">{id => <input id={id} required maxLength="120" disabled={!administrator || save.isPending} value={form.locationName} onChange={change("locationName")} placeholder="Kingston office" />}</SettingField>
+      <SettingField field="countryCode" label="Country">{id => <select id={id} required disabled={!administrator || save.isPending} value={form.countryCode} onChange={change("countryCode")}>{withCurrentCountry(form.countryCode).map(({ code, name }) => <option key={code} value={code}>{name} ({code})</option>)}</select>}</SettingField>
+      <SettingField field="regionCode" label="Region code">{id => <input id={id} maxLength="20" disabled={!administrator || save.isPending} value={form.regionCode} onChange={change("regionCode")} placeholder="Optional" />}</SettingField>
+      <SettingField field="timeZone" label="Timezone">{id => <select id={id} required disabled={!administrator || save.isPending} value={form.timeZone} onChange={change("timeZone")}>{withCurrentOption(timeZoneOptions(), form.timeZone).map(zone => <option key={zone}>{zone}</option>)}</select>}</SettingField>
+      <SettingField field="currency" label="Currency">{id => <select id={id} required disabled={!administrator || save.isPending} value={form.currency} onChange={change("currency")}>{withCurrentOption(CURRENCY_OPTIONS, form.currency).map(currency => <option key={currency}>{currency}</option>)}</select>}</SettingField>
+      <SettingField field="workWeekStartDay" label="Work week starts">{id => <select id={id} disabled={!administrator || save.isPending} value={form.workWeekStartDay ?? 1} onChange={event => { save.reset(); setForm(value => ({ ...value, workWeekStartDay:Number(event.target.value) })); }}>{WEEK_DAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</select>}</SettingField>
+      <SettingField field="workWeekEndDay" label="Work week ends">{id => <select id={id} disabled={!administrator || save.isPending} value={((form.workWeekStartDay ?? 1) + 6) % 7} onChange={event => { save.reset(); setForm(value => ({ ...value, workWeekStartDay:(Number(event.target.value) + 1) % 7 })); }}>{WEEK_DAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</select>}</SettingField>
+      {POLICY_FIELDS.map(([key, label, min, max, step]) => <SettingField key={key} field={key} label={label}>{id => <input id={id}
         type="number" required min={min} max={max} step={step}
         disabled={!administrator || save.isPending} value={form[key] ?? ""}
         onChange={event => { save.reset(); setForm(value => ({ ...value, [key]:event.target.value === "" ? "" : Number(event.target.value) })); }}
-      /></label>)}
+      />}</SettingField>)}
       <p>The default hourly rate applies when an employee has no individual rate. Payroll amounts use the selected currency.</p>
       <p>The work week is seven consecutive days. Changing either day updates the other and changes weekly scheduling, reports and hour limits.</p>
       {form.latitude != null ? <small>Detected coordinates: {Number(form.latitude).toFixed(4)}, {Number(form.longitude).toFixed(4)}</small> : null}
