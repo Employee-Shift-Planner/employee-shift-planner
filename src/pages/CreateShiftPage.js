@@ -78,11 +78,22 @@ export function ShiftCreator({ selectedWeek, slot, onClose }) {
     if (!canSubmit) return;
     create.mutate(employeeIds.map(employeeId => ({ ...draft, isPublished: false, employeeId, breakMinutes: Number(draft.breakMinutes), status: true, assignedColor: null })), { onSuccess: () => { markSaved(); onClose(); } });
   };
-  const conflict = candidates.data?.find((candidate) => candidate.status !== "Available");
+  const conflict = candidates.data?.find((candidate) => (!slot || employeeIds.includes(candidate.employeeId)) && candidate.status !== "Available");
 
+  const actions = (
+    <div className="create-submit-bar">
+      <p id="create-disabled-reason">
+        {conflict && slot && validWindow ? "Deselect unavailable employees or adjust the hours." : disabledReason}
+      </p>
+      <div className="end">
+        <Button tone="gray" disabled={create.isPending} onClick={cancel}>Cancel</Button>
+        <Button disabled={!canSubmit} aria-describedby="create-disabled-reason" onClick={() => setReviewOpen(true)}>Review shift</Button>
+      </div>
+    </div>
+  );
   const content = (
     <>
-      <p className="create-flow">1. Shift details → 2. Eligible employees → 3. Review and save draft</p>
+      {!slot && <p className="create-flow">1. Shift details → 2. Eligible employees → 3. Review and save draft</p>}
       {reviewOpen ? <Modal onClose={() => setReviewOpen(false)} busy={create.isPending} aria-labelledby="create-review-title">
         <h2 id="create-review-title">Review shift</h2>
         <p><strong>{selected.length} employee{selected.length === 1 ? "" : "s"}</strong><br />{selected.map(employee => employee.fullName || employee.name).join(", ")}</p>
@@ -104,12 +115,7 @@ export function ShiftCreator({ selectedWeek, slot, onClose }) {
           {dayHoliday ? <StateMessage tone={dayHoliday.schedulingPolicy === "Closed" ? "error" : undefined} title={`${dayHoliday.name} · ${dayHoliday.schedulingPolicy}`} detail={dayHoliday.schedulingPolicy === "Closed" ? "Scheduling is closed on this date." : "This shift falls on a configured holiday; review staffing and pay rules before assigning it."} /> : null}
           {!validWindow ? <StateMessage tone="error" title="Check the shift times" detail="The end time must be after the start time." /> : null}
           {create.isError ? <StateMessage tone="error" title="Could not create shift" detail={create.error?.message} /> : null}
-          <div className="create-submit-bar"><p id="create-disabled-reason">{disabledReason}</p><div className="end">
-            <Button tone="gray" onClick={cancel}>
-              Cancel
-            </Button>
-            <Button disabled={!canSubmit} aria-describedby="create-disabled-reason" onClick={() => setReviewOpen(true)}>Review shift</Button>
-          </div></div>
+          {!slot && actions}
         </div>
       </div>
     </>
@@ -118,10 +124,16 @@ export function ShiftCreator({ selectedWeek, slot, onClose }) {
   return (
     <Modal className="calendar-create" onClose={cancel} busy={create.isPending} aria-labelledby="calendar-create-title">
       <div className="calendar-create-heading">
-        <h2 id="calendar-create-title">Create shift · {initial.startTime.slice(0, 10)}</h2>
+        <h2 id="calendar-create-title">Create shift</h2>
+        {validWindow && <span className="shift-summary">
+          {new Date(draft.startTime).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+          {" · "}{formatShiftRangeLong(toOrganizationInstant(draft.startTime), toOrganizationInstant(draft.endTime))}
+          {shiftDate !== draft.endTime.slice(0, 10) && ` · Ends ${draft.endTime.slice(0, 10)}`}
+        </span>}
         <Button tone="gray" aria-label="Close shift creator" onClick={cancel} disabled={create.isPending}>×</Button>
       </div>
       {content}
+      {actions}
     </Modal>
   );
 }
