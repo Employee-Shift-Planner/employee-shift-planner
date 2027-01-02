@@ -24,3 +24,16 @@ test("selects multiple available employees and allows deselection", () => {
   expect(john).not.toBeChecked();
   expect(alicia).toBeChecked();
 });
+
+test("search keeps selections visible in the count when filtered out", () => {
+  const candidates = Array.from({ length: 6 }, (_, employeeId) => ({
+    employeeId, fullName: `Employee ${employeeId}`, status: "Available",
+  }));
+  render(<AssignEmployees candidates={candidates} selectedIds={[0]} />);
+  const search = screen.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "employee 4" } });
+  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+  expect(screen.getByRole("status")).toHaveTextContent("1 selected");
+  fireEvent.change(search, { target: { value: "" } });
+  expect(screen.getByRole("checkbox", { name: /Employee 0/ })).toBeChecked();
+});

@@ -32,3 +32,22 @@ test("saves scheduling and payroll values as numbers", () => {
     maximumShiftHours:16, breakRequiredAfterHours:6, minimumBreakMinutes:30,
   }));
 });
+
+test("organization help supports hover, keyboard and tap without saving", () => {
+  mockMutate.mockClear();
+  render(<OrganizationSettings />);
+  const button = screen.getByRole("button", { name: "Help for Overtime multiplier" });
+  fireEvent.mouseEnter(button);
+  expect(screen.getByRole("tooltip")).toHaveTextContent("time and a half");
+  fireEvent.mouseLeave(button);
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  fireEvent.focus(button);
+  expect(screen.getByRole("tooltip")).toBeVisible();
+  fireEvent.keyDown(button, { key: "Escape" });
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  fireEvent.click(button);
+  expect(screen.getByRole("tooltip")).toBeVisible();
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  expect(mockMutate).not.toHaveBeenCalled();
+});

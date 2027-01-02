@@ -146,6 +146,12 @@ test("a late coverage slot opens a four-hour shift across midnight", async () =>
   const dialog = await screen.findByRole("dialog", { name: /Create shift/ });
   expect(within(dialog).getByLabelText("Starts")).toHaveValue("2026-09-15T23:00");
   expect(within(dialog).getByLabelText("Ends")).toHaveValue("2026-09-16T03:00");
+  const starts = within(dialog).getByLabelText("Starts");
+  expect(within(dialog).getByText(/Ends 2026-09-16/)).toBeInTheDocument();
+  fireEvent.change(starts, { target: { value: "2026-09-16T01:00" } });
+  expect(within(dialog).getByText(/Wed, Sep 16, 2026/)).toBeInTheDocument();
+  expect(within(dialog).queryByText(/Ends 2026-09-16/)).not.toBeInTheDocument();
+  fireEvent.change(starts, { target: { value: "2026-09-15T23:00" } });
   fireEvent.click(within(dialog).getByText("Cancel"));
   expect(dialog).not.toBeInTheDocument();
 });

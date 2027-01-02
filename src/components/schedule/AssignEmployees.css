@@ -34,3 +34,14 @@
   .assign-list { max-height: 300px; }
   .assign label { grid-template-columns: 1fr; }
 }
+
+.employee-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
